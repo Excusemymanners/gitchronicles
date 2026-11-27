@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Prints a new random sync token ONCE. Copy it into SYNC_TOKEN in both .env files (the server's and your
+# computer's). Nothing is written to disk; run it again only when you want to rotate the token.
+set -euo pipefail
+if command -v openssl >/dev/null; then
+    token="$(openssl rand -hex 32)"
+else
+    token="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+fi
+printf '%s\n' "$token"
+printf 'Copy it into SYNC_TOKEN= in the server .env AND in your computer .env. It is not saved anywhere.\n' >&2

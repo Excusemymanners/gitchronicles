@@ -36,3 +36,6 @@ Thumbs.db
 # Python bytecode written when the analyzer runs
 __pycache__/
 *.pyc
+
+# Setări locale (non-secrete) pentru deploy/oracle/deploy.sh
+/deploy/oracle/deploy.conf

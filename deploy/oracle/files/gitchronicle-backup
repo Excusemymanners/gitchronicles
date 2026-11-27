@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Nightly backup: a consistent copy of the SQLite database (sqlite3 .backup, safe while the app runs) plus
+# storage/app, as one tar.gz. Keeps the newest 7. Run by gitchronicle-backup.timer as the gitchronicle user,
+# or by deploy.sh (--pre-deploy) before migrations.
+set -euo pipefail
+BASE=/srv/gitchronicle
+# shellcheck disable=SC1091
+. /etc/gitchronicle/site.conf
+KEEP=7
+prefix=gitchronicle
+[ "${1:-}" = "--pre-deploy" ] && prefix=predeploy && KEEP=3
+dir="${BACKUP_DIR:-/var/backups/gitchronicle}"
+stamp="$(date +%Y%m%d-%H%M%S)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$dir"
+
+db="$BASE/shared/database/database.sqlite"
+if [ -s "$db" ]; then
+    sqlite3 "$db" ".backup '$work/database.sqlite'"
+fi
+tar -C "$BASE/shared/storage" -czf "$work/storage-app.tar.gz" app 2>/dev/null || true
+tar -C "$work" -czf "$dir/$prefix-$stamp.tar.gz" .
+chmod 0640 "$dir/$prefix-$stamp.tar.gz"
+
+# Retention: keep the newest $KEEP of this kind.
+# shellcheck disable=SC2012
+ls -1t "$dir"/"$prefix"-*.tar.gz 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm -f --
+echo "backup written: $dir/$prefix-$stamp.tar.gz"

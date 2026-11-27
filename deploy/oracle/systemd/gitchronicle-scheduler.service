@@ -1,0 +1,13 @@
+[Unit]
+Description=GitChronicle scheduler tick (php artisan schedule:run)
+ConditionPathExists=/srv/gitchronicle/current/artisan
+
+[Service]
+Type=oneshot
+User=gitchronicle
+Group=gitchronicle
+WorkingDirectory=/srv/gitchronicle/current
+ExecStart=/usr/bin/php artisan schedule:run
+MemoryMax=256M
+NoNewPrivileges=true
+PrivateTmp=true

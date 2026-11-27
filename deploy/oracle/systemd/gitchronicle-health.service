@@ -1,0 +1,6 @@
+[Unit]
+Description=GitChronicle health check (restarts php-fpm after 3 failures)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/gitchronicle-health

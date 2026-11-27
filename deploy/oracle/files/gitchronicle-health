@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Health check (run every minute by gitchronicle-health.timer): GET /up through nginx on the loopback port.
+# After 3 failures in a row php-fpm is restarted. The counter lives in /run (cleared on reboot).
+set -uo pipefail
+# shellcheck disable=SC1091
+. /etc/gitchronicle/site.conf
+state=/run/gitchronicle-health.failures
+if curl -fsS -o /dev/null --max-time 10 -H "Host: $DOMAIN" http://127.0.0.1:8088/up; then
+    rm -f "$state"
+    exit 0
+fi
+failures=$(( $(cat "$state" 2>/dev/null || echo 0) + 1 ))
+echo "$failures" >"$state"
+echo "health check failed ($failures/3)" >&2
+if [ "$failures" -ge 3 ]; then
+    echo "restarting php${PHP_VERSION}-fpm" >&2
+    systemctl restart "php${PHP_VERSION}-fpm"
+    rm -f "$state"
+fi
+exit 0

@@ -1,0 +1,12 @@
+# Throw-away Ubuntu 24.04 VM with systemd and ssh, used only to test provision.sh and deploy.sh locally.
+FROM docker.io/library/ubuntu:24.04
+ENV container=podman DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends systemd systemd-sysv dbus sudo openssh-server \
+        ca-certificates curl rsync iproute2 iputils-ping kmod procps \
+    && rm -rf /var/lib/apt/lists/* \
+    && (id ubuntu >/dev/null 2>&1 || useradd -m -s /bin/bash ubuntu) \
+    && echo 'ubuntu ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/ubuntu \
+    && mkdir -p /run/sshd /home/ubuntu/.ssh && chown ubuntu:ubuntu /home/ubuntu/.ssh && chmod 700 /home/ubuntu/.ssh \
+    && systemctl enable ssh
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]

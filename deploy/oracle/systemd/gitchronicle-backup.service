@@ -1,0 +1,9 @@
+[Unit]
+Description=GitChronicle nightly backup (SQLite + storage/app, keeps 7)
+
+[Service]
+Type=oneshot
+User=gitchronicle
+Group=gitchronicle
+ExecStart=/usr/local/bin/gitchronicle-backup
+Nice=10

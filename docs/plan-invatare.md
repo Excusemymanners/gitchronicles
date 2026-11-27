@@ -734,6 +734,14 @@ Planul complet al licenței e în [licenta.md](licenta.md). Acesta e drumul pas 
   - O săgeată fără nicio linie citabilă cade din imagine, iar drumul principal se renumerotează; la fluxuri, un mesaj fără linie rămâne fără citare, nu primește una străină. Răspunsurile citează linia cererii lor.
   - Răspunsurile salvate se re-citează fără niciun apel la model (aceeași validare, aceeași hartă); un modul necuprins, numit după parte (`app/Documentation`), se adaugă la partea lui.
   - Imaginea de ansamblu se potrivește pe lățime și își crește înălțimea până la 80 % din ecran; etichetele rămân de cel puțin 12 px (pe telefon desenul se deplasează). Lista pașilor trece sub desen, ca desenul să aibă toată lățimea.
+- 2026-11-12 — Găzduirea copiei publice pe Oracle Cloud (Always Free). Decizii și motivele lor:
+  - Scripturile stau în `deploy/oracle/`, ghidul în `docs/gazduire-oracle.md`. Nimic nu conține o parolă: parola de aplicație Gmail și `SYNC_TOKEN` se scriu doar în `.env`-ul de pe server, cu un editor.
+  - Numele gratuit e DuckDNS, nu sslip.io: Let's Encrypt cere cel mult 50 de certificate pe 7 zile pentru un „domeniu înregistrat”, iar `duckdns.org` e în Public Suffix List (fiecare subdomeniu are limita lui), `sslip.io` nu e (limita ar fi împărțită cu toți ceilalți).
+  - Lansările stau în foldere separate, iar `current` e o legătură simbolică mutată atomic; `.env`, baza de date și `storage/` stau într-un folder comun. Dacă testul de fum (`/up` și `/`) eșuează, legătura se întoarce singură la lansarea anterioară.
+  - Resursele se construiesc pe calculatorul meu (`npm run build`): serverul nu are Node, iar PHP-ul de pe server instalează doar pachetele fără dev.
+  - Instanța recomandată e mică (1 OCPU, 6 GB): Oracle poate recupera instanțele Always Free care stau sub 20 % la CPU, rețea și memorie timp de 7 zile, iar datele pot fi retrimise oricând de pe calculatorul meu.
+  - Oracle blochează doar portul 25 în ieșire; Gmail merge pe 587. Oracle are două firewall-uri (security list și iptables din imagine), iar ghidul le tratează pe amândouă.
+  - Scripturile s-au verificat într-un container Ubuntu 24.04 cu systemd (`deploy/oracle/test/run-local.sh`): provision de două ori, deploy, rollback cu o lansare stricată intenționat, ramura HTTPS cu certificat auto-semnat.
 
 ## Start: Faza 0
 
