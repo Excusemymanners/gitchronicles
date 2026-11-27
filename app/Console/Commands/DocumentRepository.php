@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RefusesInPublicRole;
 use App\Documentation\DocumentationGenerator;
 use App\Models\Repository;
 use Illuminate\Console\Attributes\Description;
@@ -26,6 +27,8 @@ use Illuminate\Console\Command;
 #[Description('Write the documentation (overview, module pages, README) of an analyzed repository')]
 class DocumentRepository extends Command
 {
+    use RefusesInPublicRole;
+
     /**
      * Execute the console command.
      */

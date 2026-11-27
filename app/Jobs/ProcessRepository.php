@@ -8,6 +8,7 @@ use App\Enums\ProcessingTrigger;
 use App\Enums\RepositoryStatus;
 use App\Exceptions\RepositoryProcessingException;
 use App\Models\Repository;
+use App\Support\Role;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -109,6 +110,8 @@ class ProcessRepository implements ShouldBeUnique, ShouldQueue
      */
     public function handle(): void
     {
+        Role::refuseProcessing();
+
         if ($this->repository->isBeingProcessed()) {
             Log::info('Processing skipped: another run for this repository is still running.', [
                 'repository_id' => $this->repository->id,

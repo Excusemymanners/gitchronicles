@@ -7,6 +7,7 @@ use App\Enums\MediaStatus;
 use App\Enums\RepositoryStatus;
 use App\Models\Repository;
 use App\Models\User;
+use App\Support\Role;
 
 /**
  * Repositories are public, so there is no "view" rule: everyone may open them.
@@ -34,6 +35,11 @@ class RepositoryPolicy
      */
     public function before(User $user, string $ability): ?bool
     {
+        // The public server never processes: no retry, update, regeneration, media or scan button, for anyone.
+        if (! Role::canProcess() && in_array($ability, self::STATE_RULES, true)) {
+            return false;
+        }
+
         return $user->is_admin && ! in_array($ability, self::STATE_RULES, true) ? true : null;
     }
 

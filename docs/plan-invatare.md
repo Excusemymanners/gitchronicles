@@ -756,3 +756,12 @@ npm run dev           # terminalul 2
 ```
 
 Apoi deschid http://127.0.0.1:8000.
+
+- 2026-11-27 — Serverul public: aceeași aplicație în trei roluri. Decizii și motivele lor:
+  - Un singur cod, rolul ales prin `GITCHRONICLE_ROLE` (`full`, `public`, `worker`): nu întrețin două aplicații, iar pe serverul public orice intrare care ar porni procesarea (rute, comenzi, acțiuni, joburi) refuză, ceea ce e verificat de teste.
+  - Cererile și mailurile trăiesc pe serverul public; calculatorul proprietarului le ia când e pornit (`public:pull`), pentru că procesarea cere Claude CLI, GPU, Chrome și FFmpeg, care nu rulează pe un server gratuit.
+  - Trecerile de stare sunt un singur UPDATE condiționat, așa că două revendicări simultane nu pot câștiga amândouă.
+  - Pachetul unui repository are un fișier JSON-lines gzip pe tabel și fișierele media, cu manifest și sha256; importul rulează într-o tranzacție, rescrie id-urile și mută fișierele abia după commit. Un test cade când apare un tabel care nu e în pachet.
+  - Încărcarea pornește la punctele de final deja existente (evenimentele cozii), fără sondare, și e reluabilă pe bucăți de 32 MB.
+  - Adresele de email se șterg la 30 de zile după închiderea cererii, ca să păstrez cât mai puține date personale.
+  - Revendicarea unei cereri este un contract de închiriere (lease), nu o blocare: worker-ul trimite heartbeat la fiecare `public:pull`, serverul eliberează după 6 ore fără semn de viață (a treia oară cererea eșuează), la pornire worker-ul reia ce deține și eliberează restul, iar o încărcare cu o revendicare depășită e refuzată. Motivul: un calculator care se oprește în mijlocul lucrului nu trebuie să blocheze cererea pentru totdeauna, nici să poată publica peste o revendicare mai nouă.

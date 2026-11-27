@@ -12,6 +12,7 @@ use App\Media\ScriptWriter;
 use App\Media\ToolEnvironment;
 use App\Models\MediaAsset;
 use App\Models\Repository;
+use App\Support\Role;
 use App\Support\StoredMessage;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -106,6 +107,8 @@ class GenerateMedia implements ShouldBeUnique, ShouldQueue
      */
     public function handle(FactsCollector $collector, ScriptWriter $writer, GitHubCapture $capturer): void
     {
+        Role::refuseProcessing();
+
         $repository = $this->repository;
         $sha = $repository->last_sha;
         $languages = MediaLanguage::configured();

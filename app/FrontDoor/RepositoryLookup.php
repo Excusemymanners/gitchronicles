@@ -35,7 +35,10 @@ final class RepositoryLookup
     /**
      * The state of the repository on GitHub and, when it is found, its facts.
      *
-     * @return array{state: string, facts: array{full_name: string, description: string|null, avatar_url: string|null, stars: int, forks: int, language: string|null, license: string|null, pushed_at: string|null, default_branch: string|null}|null}
+     * "limits" is what the repository request form checks and the page does not show: GitHub's size (KB) and
+     * whether the repository is a fork. It is null when the repository was not found.
+     *
+     * @return array{state: string, facts: array{full_name: string, description: string|null, avatar_url: string|null, stars: int, forks: int, language: string|null, license: string|null, pushed_at: string|null, default_branch: string|null}|null, limits?: array{size_kb: int, is_fork: bool}|null}
      */
     public function find(string $owner, string $name): array
     {
@@ -61,7 +64,7 @@ final class RepositoryLookup
     /**
      * One call to GitHub, turned into a state and the facts the page shows.
      *
-     * @return array{state: string, facts: array<string, mixed>|null}
+     * @return array{state: string, facts: array<string, mixed>|null, limits?: array{size_kb: int, is_fork: bool}|null}
      */
     private function ask(string $owner, string $name): array
     {
@@ -80,6 +83,7 @@ final class RepositoryLookup
 
         return [
             'state' => self::FOUND,
+            'limits' => ['size_kb' => (int) ($data['size'] ?? 0), 'is_fork' => ($data['fork'] ?? false) === true],
             'facts' => [
                 'full_name' => $data['full_name'],
                 'description' => self::text($data['description'] ?? null),

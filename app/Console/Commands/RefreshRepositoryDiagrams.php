@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Analysis\RepositoryAnalyzer;
+use App\Console\Commands\Concerns\RefusesInPublicRole;
 use App\Diagrams\ArchitectureRefresher;
 use App\Diagrams\FlowDiagramWriter;
 use App\Diagrams\SystemMapWriter;
@@ -30,6 +31,8 @@ use Illuminate\Console\Command;
 #[Description('Draw every diagram again: links in the code, big picture, flows, architecture views')]
 class RefreshRepositoryDiagrams extends Command
 {
+    use RefusesInPublicRole;
+
     /**
      * Execute the console command.
      */

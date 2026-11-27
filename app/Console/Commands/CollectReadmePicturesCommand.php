@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RefusesInPublicRole;
 use App\Documentation\ReadmeShowcase;
 use App\Models\Repository;
 use Illuminate\Console\Attributes\Description;
@@ -21,6 +22,8 @@ use Illuminate\Console\Command;
 #[Description("Copy the README's own pictures and descriptive sections of a repository")]
 class CollectReadmePicturesCommand extends Command
 {
+    use RefusesInPublicRole;
+
     /**
      * Execute the console command.
      */

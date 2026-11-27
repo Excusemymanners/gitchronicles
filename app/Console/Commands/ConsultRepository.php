@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RefusesInPublicRole;
 use App\Enums\ConsultingStatus;
 use App\Enums\RepositoryStatus;
 use App\Enums\ScanToolStatus;
@@ -34,6 +35,8 @@ use Illuminate\Console\Command;
 #[Description('Make the consulting report (bugs, vulnerabilities, code statistics) of a ready repository')]
 class ConsultRepository extends Command
 {
+    use RefusesInPublicRole;
+
     /**
      * Execute the console command.
      */

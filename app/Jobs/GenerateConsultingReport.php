@@ -6,6 +6,7 @@ use App\Consulting\ConsultingScanner;
 use App\Enums\ConsultingStatus;
 use App\Models\ConsultingReport;
 use App\Models\Repository;
+use App\Support\Role;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -61,6 +62,8 @@ class GenerateConsultingReport implements ShouldBeUnique, ShouldQueue
      */
     public static function queueFor(Repository $repository, bool $force = false): void
     {
+        Role::refuseProcessing();
+
         $report = $repository->consultingReports()->firstOrNew(['source_sha' => $repository->last_sha]);
 
         if (! $force && $report->exists && $report->status !== ConsultingStatus::Failed) {
@@ -85,6 +88,8 @@ class GenerateConsultingReport implements ShouldBeUnique, ShouldQueue
      */
     public function handle(ConsultingScanner $scanner): void
     {
+        Role::refuseProcessing();
+
         $report = $this->repository->consultingReports()->firstOrNew(['source_sha' => $this->repository->last_sha]);
 
         if (! $this->force && $report->status === ConsultingStatus::Ready) {

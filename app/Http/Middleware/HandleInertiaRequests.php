@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Role;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -54,7 +55,8 @@ class HandleInertiaRequests extends Middleware
                     'is_admin' => (bool) $request->user()->is_admin,
                 ],
             ],
-            'registration_open' => (bool) config('gitchronicle.auth.registration_open'),
+            'request_mode' => Role::isPublic(),
+            'registration_open' => Role::registrationOpen(),
             'locale' => app()->getLocale(),
             'locales' => config('app.supported_locales'),
         ];

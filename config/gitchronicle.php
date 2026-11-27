@@ -18,7 +18,80 @@ return [
     |
     */
 
-    'ai_driver' => env('AI_DRIVER', 'none'),
+    'ai_driver' => env('GITCHRONICLE_ROLE', 'full') === 'public' ? 'none' : env('AI_DRIVER', 'none'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Role of this installation (public server)
+    |--------------------------------------------------------------------------
+    |
+    | The same code base runs in three roles, chosen by GITCHRONICLE_ROLE:
+    |
+    | - "full": everything, as on a developer's computer (the default);
+    | - "public": the online server. It only shows the repositories that were published to it, takes
+    |   repository requests from visitors and answers the assistant without AI. Nothing is cloned,
+    |   analysed, written by AI or rendered on it (App\Support\Role refuses every such entry point);
+    | - "worker": the owner's computer. It is "full" plus the commands that pull the requests of the
+    |   public server, process them and upload the finished repositories (public:pull, public:push).
+    |
+    | The AI driver is forced to "none" in the public role, whatever AI_DRIVER says.
+    |
+    */
+
+    'role' => env('GITCHRONICLE_ROLE', 'full'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Repository requests (public role)
+    |--------------------------------------------------------------------------
+    |
+    | Anyone may ask for a repository through the form; the owner's computer does the work later.
+    |
+    | - per_day, per_ip_per_day, per_email_per_day: how many requests the whole site, one address and one
+    |   email address may send in 24 hours;
+    | - max_repo_mb: the largest repository (GitHub's size, in MB) a request may name;
+    | - claim_timeout_hours: a claim is a lease; with no heartbeat from the worker for this long, the request goes back to
+    |   "received" (the third time it fails instead);
+    | - retention_days: an email address is deleted this many days after its request was closed;
+    | - owner_address: the owner's email address, who is told about every request (MAIL_OWNER_ADDRESS; the
+    |   SMTP settings are the usual MAIL_* variables). Empty: the owner is not mailed.
+    |
+    */
+
+    'requests' => [
+        'per_day' => (int) env('REQUESTS_PER_DAY', 5),
+        'per_ip_per_day' => (int) env('REQUESTS_PER_IP_PER_DAY', 2),
+        'per_email_per_day' => (int) env('REQUESTS_PER_EMAIL_PER_DAY', 2),
+        'max_repo_mb' => (int) env('REQUEST_MAX_REPO_MB', 300),
+        'retention_days' => 30,
+        'claim_timeout_hours' => (int) env('REQUEST_CLAIM_TIMEOUT_HOURS', 6),
+        'owner_address' => env('MAIL_OWNER_ADDRESS'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Sync between the worker and the public server
+    |--------------------------------------------------------------------------
+    |
+    | - token: the shared secret of the sync API (SYNC_TOKEN). The public server rejects every call while it is
+    |   empty; the worker sends it as a bearer token;
+    | - server_url: where the worker finds the public server (SYNC_SERVER_URL);
+    | - chunk_bytes: the largest piece of a bundle sent in one request (32 MB; nginx needs client_max_body_size 40m);
+    | - require_https: the public server refuses the API over plain HTTP (on by default in production);
+    | - max_bundle_bytes: the largest bundle the public server accepts (SYNC_MAX_BUNDLE_MB);
+    | - schema_version: the version of the bundle format; an importer refuses any other version.
+    |
+    */
+
+    'sync' => [
+        'token' => env('SYNC_TOKEN'),
+        'server_url' => env('SYNC_SERVER_URL'),
+        'chunk_bytes' => 32 * 1024 * 1024,
+        'require_https' => (bool) env('SYNC_REQUIRE_HTTPS', env('APP_ENV', 'production') === 'production'),
+        'per_ip_per_minute' => (int) env('SYNC_PER_IP_PER_MINUTE', 600),
+        'max_bundle_bytes' => (int) env('SYNC_MAX_BUNDLE_MB', 3072) * 1024 * 1024,
+        'schema_version' => 1,
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -92,8 +165,10 @@ return [
     | overview_share: the overview and the generated README are written again when at least this
     | share of the modules has changed files (they are also written again when the list of modules
     | or a file of the root folder changes).
-    | check_cron: when `repositories:check-updates` runs by itself (a cron expression, by default
-    | every 15 minutes); an empty value turns the scheduled check off.
+    | check_cron: when `repositories:check-updates` runs by itself (a cron expression). OFF by default:
+    | since `composer run dev` also runs the scheduler, a default would start incremental updates (and
+    | their AI calls and video renders) on the owner's computer without being asked. Set it, for example
+    | "0 6 * * *" for once a day, to turn the scheduled check on; the button and the webhook work either way.
     | min_interval_minutes: an update started by the webhook or by the scheduled check waits until this
     | many minutes passed since the repository's last run that did some work, so a burst of pushes
     | cannot spend AI calls again and again (0 turns the limit off). A commit pushed in between is
@@ -104,7 +179,7 @@ return [
     'incremental' => [
         'full_threshold' => (float) env('INCREMENTAL_FULL_THRESHOLD', 0.40),
         'overview_share' => (float) env('INCREMENTAL_OVERVIEW_SHARE', 0.25),
-        'check_cron' => env('UPDATES_CHECK_CRON', '*/15 * * * *'),
+        'check_cron' => env('UPDATES_CHECK_CRON', ''),
         'min_interval_minutes' => (int) env('UPDATES_MIN_INTERVAL_MINUTES', 10),
     ],
 
@@ -336,7 +411,7 @@ return [
 
     'auth' => [
         'min_password_length' => (int) env('MIN_PASSWORD_LENGTH', 10),
-        'registration_open' => (bool) env('REGISTRATION_OPEN', true),
+        'registration_open' => env('GITCHRONICLE_ROLE', 'full') !== 'public' && (bool) env('REGISTRATION_OPEN', true),
     ],
 
     /*

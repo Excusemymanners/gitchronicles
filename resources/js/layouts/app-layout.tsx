@@ -30,7 +30,7 @@ const navLinkClasses = `rounded-md px-2 py-1.5 font-medium whitespace-nowrap tex
  */
 export default function AppLayout({ children }: Props) {
     const { props, url } = usePage();
-    const { auth, registration_open } = props;
+    const { auth, registration_open, request_mode } = props;
     const { t } = useI18n();
 
     // „Sari la conținut” mută focusul pe conținut fără să schimbe adresa paginii.
@@ -66,6 +66,11 @@ export default function AppLayout({ children }: Props) {
                         <Link href="/discover" aria-current={url.startsWith('/discover') ? 'page' : undefined} className={navLinkClasses}>
                             {t('nav.discover')}
                         </Link>
+                        {request_mode && auth.user?.is_admin && (
+                            <Link href="/admin/requests" aria-current={url.startsWith('/admin/requests') ? 'page' : undefined} className={navLinkClasses}>
+                                {t('nav.requests')}
+                            </Link>
+                        )}
                         {auth.user ? (
                             <>
                                 <span className="max-w-40 truncate px-2 text-ink-subtle max-sm:hidden">{auth.user.name}</span>

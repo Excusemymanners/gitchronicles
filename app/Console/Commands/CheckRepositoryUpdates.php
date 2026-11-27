@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Actions\UpdateRepository;
+use App\Console\Commands\Concerns\RefusesInPublicRole;
 use App\Enums\ProcessingTrigger;
 use App\Enums\RepositoryStatus;
 use App\Git\RemoteHead;
@@ -34,6 +35,8 @@ use Illuminate\Console\Command;
 #[Description('Start an update for the ready repositories that have new commits on GitHub, or a full processing for the incomplete ones')]
 class CheckRepositoryUpdates extends Command
 {
+    use RefusesInPublicRole;
+
     /**
      * Execute the console command.
      */

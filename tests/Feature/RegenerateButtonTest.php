@@ -110,6 +110,8 @@ class RegenerateButtonTest extends TestCase
 
     public function test_the_pages_of_an_incomplete_repository_say_what_is_missing(): void
     {
+        // "Heals automatically" needs the scheduled update check, which is off unless configured.
+        config(['gitchronicle.incremental.check_cron' => '0 6 * * *']);
         $repository = Repository::factory()->ready()->analyzed()->create();
         $module = Module::factory()->for($repository)->create(['path' => 'src', 'name' => 'src']);
         RepositoryFile::factory()->for($repository)->create(['module_id' => $module->id, 'path' => 'src/app.py', 'language' => 'Python']);

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Actions\ReprocessRepository;
+use App\Console\Commands\Concerns\RefusesInPublicRole;
 use App\Enums\RepositoryStatus;
 use App\Incremental\RepositoryCompleteness;
 use App\Models\Repository;
@@ -35,6 +36,8 @@ use Illuminate\Support\Str;
 #[Description('Start the processing pipeline (clone, ...) for one repository, for all pending ones or for all incomplete ones')]
 class ProcessRepositories extends Command
 {
+    use RefusesInPublicRole;
+
     /**
      * Execute the console command.
      */

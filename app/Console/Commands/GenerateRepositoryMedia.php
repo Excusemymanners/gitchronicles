@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RefusesInPublicRole;
 use App\Enums\RepositoryStatus;
 use App\Jobs\GenerateMedia;
 use App\Models\MediaAsset;
@@ -31,6 +32,8 @@ use Illuminate\Console\Command;
 #[Description('Make the presentation video and the slides of a ready repository')]
 class GenerateRepositoryMedia extends Command
 {
+    use RefusesInPublicRole;
+
     /**
      * Execute the console command.
      */

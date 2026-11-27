@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Documentation\ReadmeShowcase;
 use App\Models\Repository;
+use App\Support\Role;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -54,6 +55,8 @@ class CollectReadmePictures implements ShouldBeUnique, ShouldQueue
      */
     public function handle(ReadmeShowcase $showcase): void
     {
+        Role::refuseProcessing();
+
         $showcase->collect($this->repository);
     }
 }

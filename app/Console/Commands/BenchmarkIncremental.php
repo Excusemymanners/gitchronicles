@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RefusesInPublicRole;
 use App\Enums\ProcessingMode;
 use App\Enums\ProcessingRunStatus;
 use App\Enums\ProcessingTrigger;
@@ -60,6 +61,8 @@ use Illuminate\Support\Str;
 #[Description('Measure the incremental update against processing from zero on the real history of a repository')]
 class BenchmarkIncremental extends Command
 {
+    use RefusesInPublicRole;
+
     /**
      * The pipeline steps that are measured, in order, with their short names for the table.
      *

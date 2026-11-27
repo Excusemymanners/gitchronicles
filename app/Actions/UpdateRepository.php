@@ -8,6 +8,7 @@ use App\Enums\RepositoryStatus;
 use App\Incremental\RepositoryCompleteness;
 use App\Jobs\ProcessRepository;
 use App\Models\Repository;
+use App\Support\Role;
 
 /**
  * Starts an update of a repository that is already processed (Faza 9): the pipeline fetches the new
@@ -37,6 +38,8 @@ final class UpdateRepository
      */
     public function handle(Repository $repository, ProcessingTrigger $trigger): bool
     {
+        Role::refuseProcessing();
+
         if ($trigger->isAutomatic() && $this->ranRecently($repository)) {
             return false;
         }

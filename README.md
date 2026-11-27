@@ -108,6 +108,18 @@ Pace: one phase per week. Kubernetes comes at the end, as a deploy step; until t
 3. For each phase, the decisions and their reasons are noted, for the thesis.
 4. The core (phases 1–9) before the bonuses (leaderboard, video, Instagram, consulting).
 
+## Running the public server
+
+The same code base runs in three roles, chosen by `GITCHRONICLE_ROLE`:
+
+- `full` (default): everything, as on a developer's computer.
+- `public`: the online server (for example an Oracle Cloud Always Free VM). It only shows repositories that were published to it, takes repository requests through a form, answers the assistant without AI and never clones, analyses or renders anything (every such route, command and job refuses; registration is closed, the owner logs in as admin).
+- `worker`: the owner's computer. It is `full` plus `public:pull`, `public:push` and `public:status`: when it is on, it claims the waiting requests, processes them with the normal pipeline and uploads each finished repository as a bundle (one JSON-lines file per table, gzip'd, plus the media files, with a manifest of sha256 sums) through a chunked, resumable, token-protected API.
+
+Settings (all in `.env`, see `.env.example`): `GITCHRONICLE_ROLE`, `SYNC_TOKEN` (long random secret, same on both sides; the public server rejects every sync call while it is empty), `SYNC_SERVER_URL` (worker only), `MAIL_OWNER_ADDRESS` plus the usual `MAIL_*` SMTP settings, `REQUESTS_PER_DAY`, `REQUESTS_PER_IP_PER_DAY`, `REQUESTS_PER_EMAIL_PER_DAY`, `REQUEST_MAX_REPO_MB`.
+
+On the public server run three processes: php-fpm, `php artisan queue:work` (mail and imports) and the scheduler (`php artisan schedule:work`, or cron running `schedule:run` every minute). Uploads arrive in chunks of at most 32 MB, so nginx needs `client_max_body_size 40m` and PHP `post_max_size = 40M`. A claim is a lease: the worker's `public:pull` sends a heartbeat for each request it holds, the scheduler releases a request without a heartbeat for `REQUEST_CLAIM_TIMEOUT_HOURS` (default 6; the third release fails it), and an upload must carry the current claim token. Requesters' email addresses live only there, are shown only to the admin and are deleted 30 days after the request is closed. On the worker `composer run dev` also starts the scheduler, which runs `public:pull` every 5 minutes (and once at start).
+
 ## Running locally
 
 Requirements: PHP 8.3+, Composer, Node.js 22+, Python 3.10+.

@@ -35,6 +35,13 @@
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="GIT_PROTOCOLS" value="https,file" force="true"/>
         <env name="AI_DRIVER" value="none" force="true"/>
+        <env name="GITCHRONICLE_ROLE" value="full" force="true"/>
+        <env name="SYNC_TOKEN" value="" force="true"/>
+        <env name="SYNC_SERVER_URL" value="" force="true"/>
+        <env name="MAIL_OWNER_ADDRESS" value="owner@example.test" force="true"/>
+        <env name="REQUESTS_PER_DAY" value="5" force="true"/>
+        <env name="REQUESTS_PER_IP_PER_DAY" value="2" force="true"/>
+        <env name="REQUESTS_PER_EMAIL_PER_DAY" value="2" force="true"/>
         <env name="ANTHROPIC_API_KEY" value="" force="true"/>
         <env name="MEDIA_AUTO_GENERATE" value="false" force="true"/>
         <env name="MEDIA_CAPTURE" value="false" force="true"/>

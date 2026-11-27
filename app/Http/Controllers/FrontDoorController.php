@@ -30,7 +30,7 @@ class FrontDoorController extends Controller
      */
     public const RESERVED_SEGMENTS = [
         // The app's own top-level routes.
-        'discover', 'locale', 'login', 'logout', 'register', 'repositories', 'webhooks',
+        'discover', 'locale', 'login', 'logout', 'register', 'repositories', 'requests', 'webhooks',
         // Framework, public folder and dev tools.
         '_boost', '_inertia', '_ignition', 'build', 'storage', 'up', 'sanctum', 'horizon', 'telescope', 'pulse', 'livewire',
         // Names GitHub itself never gives to an account, kept free for the product's own pages.

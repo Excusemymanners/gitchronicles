@@ -110,11 +110,39 @@ class CheckRepositoryUpdatesTest extends TestCase
         $this->assertSame('updating', $first->fresh()->status->value);
     }
 
-    public function test_the_check_is_scheduled_with_the_configured_cron_expression(): void
+    public function test_the_check_is_not_scheduled_unless_a_cron_expression_is_configured(): void
     {
         $events = collect(app(Schedule::class)->events())->filter(fn ($event): bool => str_contains($event->command ?? '', 'repositories:check-updates'));
 
-        $this->assertCount(1, $events);
-        $this->assertSame('*/15 * * * *', $events->first()->expression);
+        $this->assertCount(0, $events);
+    }
+
+    public function test_the_check_is_scheduled_with_the_configured_cron_expression(): void
+    {
+        // routes/console.php reads the setting when the application boots, so boot it again with the variable set.
+        $this->withEnvironmentVariable('UPDATES_CHECK_CRON', '0 6 * * *', function (): void {
+            $events = collect(app(Schedule::class)->events())->filter(fn ($event): bool => str_contains($event->command ?? '', 'repositories:check-updates'));
+
+            $this->assertCount(1, $events);
+            $this->assertSame('0 6 * * *', $events->first()->expression);
+        });
+    }
+
+    /**
+     * Runs the callback in an application booted with one more environment variable, then restores both.
+     */
+    private function withEnvironmentVariable(string $name, string $value, callable $callback): void
+    {
+        putenv("{$name}={$value}");
+        $_ENV[$name] = $_SERVER[$name] = $value;
+
+        try {
+            $this->refreshApplication();
+            $callback();
+        } finally {
+            putenv($name);
+            unset($_ENV[$name], $_SERVER[$name]);
+            $this->refreshApplication();
+        }
     }
 }

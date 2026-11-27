@@ -6,6 +6,7 @@ use App\Enums\ProcessingTrigger;
 use App\Enums\RepositoryStatus;
 use App\Jobs\ProcessRepository;
 use App\Models\Repository;
+use App\Support\Role;
 
 /**
  * Starts the processing pipeline again, by hand: the „Reîncearcă” and „Regenerează tot” buttons
@@ -22,6 +23,8 @@ final class ReprocessRepository
      */
     public function handle(Repository $repository, bool $full = false): void
     {
+        Role::refuseProcessing();
+
         $repository->update([
             'status' => RepositoryStatus::Pending,
             'error' => null,

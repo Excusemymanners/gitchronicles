@@ -1,4 +1,5 @@
 import { Form, Head, usePage } from '@inertiajs/react';
+import RequestForm from '@/components/requests/request-form';
 import PipelineRail from '@/components/pipeline-rail';
 import PrimaryButton from '@/components/primary-button';
 import { FieldError } from '@/components/text-field';
@@ -26,7 +27,7 @@ const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-
  * Fără fapte (GitHub nu răspunde), pagina spune asta și nu inventează nimic. Pagina nu e indexată de motoare de căutare.
  */
 export default function FrontDoorDocument({ full_name, url, facts }: Props) {
-    const { auth } = usePage().props;
+    const { auth, request_mode } = usePage().props;
     const { t } = useI18n();
 
     return (
@@ -50,30 +51,38 @@ export default function FrontDoorDocument({ full_name, url, facts }: Props) {
 
                     {facts ? <Facts facts={facts} /> : <Unavailable />}
 
-                    <Form action="/repositories" method="post" className="mt-8 max-w-xl">
-                        {({ errors, processing }) => (
-                            <>
-                                <input type="hidden" name="url" value={url} />
-                                <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-                                    <PrimaryButton size="lg" loading={processing}>
-                                        {processing ? t('frontDoor.submitting') : t('frontDoor.action')}
-                                    </PrimaryButton>
-                                    <a
-                                        href={`https://github.com/${full_name}`}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className={`rounded-md text-sm font-medium text-ink-muted hover:text-ink ${focusRing}`}
-                                    >
-                                        <GitHubIcon className="mr-1.5 inline size-4 align-text-bottom" />
-                                        {t('frontDoor.openOnGitHub')}
-                                        <span className="sr-only"> {t('common.opensInNewTab')}</span>
-                                    </a>
-                                </div>
-                                {errors.url && <FieldError id="url-error" className="mt-3">{errors.url}</FieldError>}
-                                <p className="mt-3 text-sm text-ink-subtle">{auth.user ? t('frontDoor.hintUser') : t('frontDoor.hintGuest')}</p>
-                            </>
-                        )}
-                    </Form>
+                    {request_mode ? (
+                        <div className="mt-8 max-w-xl">
+                            <h2 className="font-display text-lg font-semibold text-ink">{t('requests.form.title')}</h2>
+                            <p className="mt-1 mb-5 text-sm text-ink-muted">{t('requests.form.lead')}</p>
+                            <RequestForm url={url} />
+                        </div>
+                    ) : (
+                        <Form action="/repositories" method="post" className="mt-8 max-w-xl">
+                            {({ errors, processing }) => (
+                                <>
+                                    <input type="hidden" name="url" value={url} />
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+                                        <PrimaryButton size="lg" loading={processing}>
+                                            {processing ? t('frontDoor.submitting') : t('frontDoor.action')}
+                                        </PrimaryButton>
+                                        <a
+                                            href={`https://github.com/${full_name}`}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className={`rounded-md text-sm font-medium text-ink-muted hover:text-ink ${focusRing}`}
+                                        >
+                                            <GitHubIcon className="mr-1.5 inline size-4 align-text-bottom" />
+                                            {t('frontDoor.openOnGitHub')}
+                                            <span className="sr-only"> {t('common.opensInNewTab')}</span>
+                                        </a>
+                                    </div>
+                                    {errors.url && <FieldError id="url-error" className="mt-3">{errors.url}</FieldError>}
+                                    <p className="mt-3 text-sm text-ink-subtle">{auth.user ? t('frontDoor.hintUser') : t('frontDoor.hintGuest')}</p>
+                                </>
+                            )}
+                        </Form>
+                    )}
                 </div>
 
                 <section aria-labelledby="next-heading" className="lg:pt-3">

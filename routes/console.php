@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Role;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -10,11 +11,12 @@ Artisan::command('inspire', function () {
 
 // The scheduled check for new commits (Faza 9): `repositories:check-updates` asks GitHub for the newest
 // commit of every ready repository and starts an incremental update where it changed. When it runs is
-// a cron expression in config (UPDATES_CHECK_CRON, every 15 minutes by default); empty turns it off.
+// a cron expression in config (UPDATES_CHECK_CRON, off by default — see config/gitchronicle.php).
 // Locally the scheduler itself must be running: php artisan schedule:work.
 if (filled(config('gitchronicle.incremental.check_cron'))) {
     Schedule::command('repositories:check-updates')
         ->cron(config('gitchronicle.incremental.check_cron'))
+        ->when(fn (): bool => Role::canProcess())
         ->withoutOverlapping();
 }
 
@@ -33,14 +35,23 @@ Schedule::command('discover:refresh')
 //   than a week: new vulnerabilities are published every day. It runs after the rules refresh.
 Schedule::exec('bash scanners/update-rules.sh')
     ->weeklyOn(1, '03:30')
-    ->when(fn (): bool => (bool) config('gitchronicle.consulting.rules_update_schedule'))
+    ->when(fn (): bool => (bool) config('gitchronicle.consulting.rules_update_schedule') && Role::canProcess())
     ->withoutOverlapping()
     ->runInBackground();
 
 Schedule::command('repositories:consult --stale')
     ->dailyAt(config('gitchronicle.consulting.stale_schedule_time'))
+    ->when(fn (): bool => Role::canProcess())
     ->withoutOverlapping();
 
 // The database cache store deletes an expired row only when its key is read again, so the keys of the rate
 // limiters (one per visitor) would pile up: once a day the expired rows are deleted.
 Schedule::command('cache:prune-expired')->daily()->withoutOverlapping();
+
+// The public server and its worker (GITCHRONICLE_ROLE):
+// - the worker pulls the repository requests of the public server every 5 minutes (the scheduler also runs it once when
+//   `composer run dev` starts); the role is checked when it is due, so the same code base serves every role;
+// - the public server deletes closed requests and their email addresses after 30 days, and abandoned uploads.
+Schedule::command('public:pull')->everyFiveMinutes()->withoutOverlapping()->when(fn (): bool => Role::isWorker());
+Schedule::command('public:prune')->daily()->withoutOverlapping()->when(fn (): bool => Role::isPublic());
+Schedule::command('public:release-stale')->everyTenMinutes()->withoutOverlapping()->when(fn (): bool => Role::isPublic());

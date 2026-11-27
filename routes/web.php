@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\RequestListController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\DiscoverController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\Repository\MediaFileController;
 use App\Http\Controllers\Repository\RunConsultingController;
 use App\Http\Controllers\Repository\TimelineController;
 use App\Http\Controllers\RepositoryController;
+use App\Http\Controllers\RequestController;
 use App\Http\Controllers\Webhooks\GitHubWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -35,7 +37,7 @@ Route::post('/locale', LocaleController::class)->name('locale.update');
 // before it creates anything. Only "destroy" needs an account.
 Route::resource('repositories', RepositoryController::class)
     ->only(['store', 'show', 'destroy'])
-    ->middlewareFor('store', 'throttle:repositories')
+    ->middlewareFor('store', ['role:processing', 'throttle:repositories'])
     ->middlewareFor('destroy', 'auth');
 
 // The other tabs of a repository page („Prezentare” is repositories.show above). All public, like the catalog.
@@ -62,7 +64,7 @@ Route::prefix('repositories/{repository}')->name('repositories.')->group(functio
     // from the private disk (the video with Range support, so the player can seek).
     Route::get('media', MediaController::class)->name('media');
     Route::post('media/generate', GenerateMediaController::class)
-        ->middleware(['auth', 'throttle:repositories'])
+        ->middleware(['role:processing', 'auth', 'throttle:repositories'])
         ->name('media.generate');
     Route::get('media/video', [MediaFileController::class, 'video'])->name('media.video');
     Route::get('media/poster', [MediaFileController::class, 'poster'])->name('media.poster');
@@ -75,28 +77,41 @@ Route::prefix('repositories/{repository}')->name('repositories.')->group(functio
     // „Rulează analiza” for logged-in users (it starts three tools on the clone, so it has its own limit).
     Route::get('consulting', ConsultingController::class)->name('consulting');
     Route::get('consulting/report.md', DownloadConsultingReportController::class)->name('consulting.download');
-    Route::post('consulting', RunConsultingController::class)->middleware(['auth', 'throttle:consulting'])->name('consulting.run');
+    Route::post('consulting', RunConsultingController::class)->middleware(['role:processing', 'auth', 'throttle:consulting'])->name('consulting.run');
 });
 
 // „Reîncearcă” after a failed processing: it starts a new clone, so it shares the add limit.
 Route::post('/repositories/{repository}/retry', [RepositoryController::class, 'retry'])
-    ->middleware(['auth', 'throttle:repositories'])
+    ->middleware(['role:processing', 'auth', 'throttle:repositories'])
     ->name('repositories.retry');
 
 // „Verifică actualizări” on a ready repository: it starts a fetch, so it shares the add limit too (Faza 9).
 Route::post('/repositories/{repository}/check-updates', [RepositoryController::class, 'checkUpdates'])
-    ->middleware(['auth', 'throttle:repositories'])
+    ->middleware(['role:processing', 'auth', 'throttle:repositories'])
     ->name('repositories.check-updates');
 
 // „Regenerează tot” on a ready or failed repository: a full processing (a clone too), so it shares the add limit.
 Route::post('/repositories/{repository}/regenerate', [RepositoryController::class, 'regenerate'])
-    ->middleware(['auth', 'throttle:repositories'])
+    ->middleware(['role:processing', 'auth', 'throttle:repositories'])
     ->name('repositories.regenerate');
+
+// The public server's repository requests (role "public" only): the form, the status page of one request (its
+// address has an unguessable token) and the owner's list with „reject” and „retry”.
+Route::middleware('role:public')->group(function () {
+    Route::post('/requests', [RequestController::class, 'store'])->middleware('throttle:request-form')->name('requests.store');
+    Route::get('/requests/{token}', [RequestController::class, 'show'])->where('token', '[A-Za-z0-9]{40}')->name('requests.show');
+
+    Route::middleware('auth')->prefix('admin/requests')->name('admin.')->group(function () {
+        Route::get('/', [RequestListController::class, 'index'])->name('requests');
+        Route::post('{repositoryRequest}/reject', [RequestListController::class, 'reject'])->name('requests.reject');
+        Route::post('{repositoryRequest}/retry', [RequestListController::class, 'retry'])->name('requests.retry');
+    });
+});
 
 // GitHub calls this after every push to a repository that has the webhook set up (Faza 9).
 // It has no CSRF token (bootstrap/app.php): the request is trusted only by its signature.
 Route::post('/webhooks/github', GitHubWebhookController::class)
-    ->middleware('throttle:webhooks')
+    ->middleware(['role:processing', 'throttle:webhooks'])
     ->name('webhooks.github');
 
 Route::middleware('guest')->group(function () {

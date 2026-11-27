@@ -8,18 +8,26 @@ use App\Ai\ClaudeApiGenerator;
 use App\Ai\ClaudeCodeGenerator;
 use App\Ai\NullTextGenerator;
 use App\Ai\TextGenerator;
+use App\Enums\RepositoryStatus;
 use App\Media\AudioMixer;
+use App\Models\Repository;
 use App\Search\CodeSearch;
 use App\Search\LikeCodeSearch;
 use App\Search\SqliteCodeSearch;
+use App\Support\Role;
+use App\Sync\PublicationCoordinator;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\DevCommands;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Throwable;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -64,6 +72,8 @@ class AppServiceProvider extends ServiceProvider
             return $this->app->isProduction() ? $rule->uncompromised() : $rule;
         });
 
+        $this->listenForPublicationPoints();
+
         // `php artisan dev` (composer run dev) also starts a worker for the "media" queue, next to the
         // default one, so a video being rendered never keeps a repository waiting to be processed.
         if ($this->app->runningInConsole()) {
@@ -71,7 +81,40 @@ class AppServiceProvider extends ServiceProvider
             // PHP needs --no-reload for that): a playing video or a slow file never keeps the pages waiting.
             DevCommands::artisan('serve --no-reload', 'server');
             DevCommands::artisan('queue:listen --queue='.config('gitchronicle.media.queue').' --tries=1 --timeout=0', 'media');
+
+            // The scheduler (repositories:check-updates, public:pull, ...) must really run while the owner works. On the
+            // worker it first pulls the public server's requests once, then keeps the scheduler going.
+            DevCommands::register(
+                Role::isWorker() ? 'php artisan public:pull; php artisan schedule:work' : 'php artisan schedule:work',
+                'scheduler',
+            );
         }
+    }
+
+    /**
+     * On the worker, a repository processed for a request of the public server is uploaded when everything the public
+     * pages show is finished. The pipeline already has its "completion points": the end of each queued job of
+     * App\Jobs, and a repository whose status becomes "failed". PublicationCoordinator asks its one question at each of
+     * them (it does nothing in the other roles, and for repositories nobody requested).
+     */
+    private function listenForPublicationPoints(): void
+    {
+        $guarded = function (callable $call): void {
+            try {
+                $call();
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        };
+
+        Event::listen(JobProcessed::class, fn (JobProcessed $event) => $guarded(fn () => app(PublicationCoordinator::class)->afterJob($event->job)));
+        Event::listen(JobFailed::class, fn (JobFailed $event) => $guarded(fn () => app(PublicationCoordinator::class)->afterJob($event->job)));
+
+        Repository::updated(function (Repository $repository) use ($guarded): void {
+            if ($repository->wasChanged('status') && $repository->status === RepositoryStatus::Failed) {
+                $guarded(fn () => app(PublicationCoordinator::class)->check($repository));
+            }
+        });
     }
 
     /**
@@ -193,6 +236,17 @@ class AppServiceProvider extends ServiceProvider
             return $request->user()?->is_admin
                 ? $global
                 : [Limit::perHour($limits['per_ip_per_hour'])->by('ip:'.$request->ip()), ...$global];
+        });
+
+        // "request-form": the public server's form, at most 6 submissions per minute for each IP address (the daily
+        // limits of the requests themselves are in App\Requests\SubmitRequest).
+        RateLimiter::for('request-form', function (Request $request) {
+            return Limit::perMinute(6)->by('ip:'.$request->ip());
+        });
+
+        // "sync": the worker's calls to the public server's sync API, per IP address (a bundle is many chunk requests).
+        RateLimiter::for('sync', function (Request $request) {
+            return Limit::perMinute(config('gitchronicle.sync.per_ip_per_minute'))->by('ip:'.$request->ip());
         });
 
         RateLimiter::for('webhooks', function (Request $request) {

@@ -8,6 +8,7 @@ use App\Jobs\ProcessRepository;
 use App\Models\Repository;
 use App\Models\User;
 use App\Support\GitHubUrl;
+use App\Support\Role;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -46,6 +47,8 @@ final class AddRepository
      */
     public function handle(User $user, string $url): Repository
     {
+        Role::refuseProcessing();
+
         $existingRepository = Repository::firstWhere('url', $url);
 
         if ($existingRepository !== null) {

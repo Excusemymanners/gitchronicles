@@ -1,9 +1,10 @@
-import { Head, usePoll } from '@inertiajs/react';
+import { Head, usePage, usePoll } from '@inertiajs/react';
 import { useEffect } from 'react';
 import type { CSSProperties } from 'react';
 import Button from '@/components/button';
 import AddRepositoryForm from '@/components/home/add-repository-form';
 import Promises from '@/components/home/promises';
+import RequestForm from '@/components/requests/request-form';
 import RepositoryCard from '@/components/home/repository-card';
 import { useI18n } from '@/hooks/use-i18n';
 import AppLayout, { pageContainer } from '@/layouts/app-layout';
@@ -35,6 +36,7 @@ const EXAMPLE_COUNT = 3;
  */
 export default function Home({ repositories }: Props) {
     const { t } = useI18n();
+    const { request_mode } = usePage().props;
     const hasProcessingRepository = repositories.some((repository) => repository.is_processing);
     const examples = repositories
         .filter((repository) => repository.status === 'ready')
@@ -79,7 +81,15 @@ export default function Home({ repositories }: Props) {
                     </p>
 
                     <div style={staggerAt(2)} className="stagger mx-auto mt-10 max-w-3xl animate-rise text-left sm:mt-12">
-                        <AddRepositoryForm examples={examples} />
+                        {request_mode ? (
+                            <div className="mx-auto max-w-xl rounded-xl border border-line bg-surface p-6 shadow-card">
+                                <h2 className="font-display text-lg font-semibold text-ink">{t('requests.form.title')}</h2>
+                                <p className="mt-1 mb-5 text-sm text-ink-muted">{t('requests.form.lead')}</p>
+                                <RequestForm />
+                            </div>
+                        ) : (
+                            <AddRepositoryForm examples={examples} />
+                        )}
                     </div>
                 </div>
             </section>
