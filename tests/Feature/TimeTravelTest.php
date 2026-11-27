@@ -152,20 +152,20 @@ class TimeTravelTest extends TestCase
     {
         Module::factory()->for($this->repository)->create(['path' => 'app/Http']);
         Module::factory()->for($this->repository)->create(['path' => 'app/Jobs']);
-        Diagram::factory()->for($this->repository)->create(['mermaid' => 'flowchart TB; acum', 'source_sha' => self::C]);
-        Diagram::factory()->for($this->repository)->create(['type' => DiagramType::Context, 'mermaid' => 'flowchart TB; context', 'meta' => ['title' => 'Context'], 'source_sha' => self::C]);
-        DiagramVersion::factory()->for($this->repository)->create(['processing_run_id' => $this->runs[self::A]->id, 'sha' => self::A, 'mermaid' => 'flowchart TB; la-a']);
-        DiagramVersion::factory()->for($this->repository)->create(['processing_run_id' => $this->runs[self::A]->id, 'sha' => self::A, 'type' => DiagramType::Context, 'mermaid' => 'flowchart TB; context', 'meta' => ['title' => 'Context']]);
-        DiagramVersion::factory()->for($this->repository)->create(['processing_run_id' => $this->runs[self::A]->id, 'sha' => self::A, 'type' => DiagramType::Flow, 'key' => 'fluxul-vechi', 'mermaid' => 'flowchart TD; vechi', 'meta' => ['title' => 'Fluxul vechi', 'sources' => [['path' => 'app.php', 'start_line' => 1, 'end_line' => 2]]]]);
+        Diagram::factory()->for($this->repository)->create(['mermaid' => "flowchart TB\n  acum --> b", 'source_sha' => self::C]);
+        Diagram::factory()->for($this->repository)->create(['type' => DiagramType::Context, 'mermaid' => "flowchart TB\n  context --> b", 'meta' => ['title' => 'Context'], 'source_sha' => self::C]);
+        DiagramVersion::factory()->for($this->repository)->create(['processing_run_id' => $this->runs[self::A]->id, 'sha' => self::A, 'mermaid' => "flowchart TB\n  la_a --> b"]);
+        DiagramVersion::factory()->for($this->repository)->create(['processing_run_id' => $this->runs[self::A]->id, 'sha' => self::A, 'type' => DiagramType::Context, 'mermaid' => "flowchart TB\n  context --> b", 'meta' => ['title' => 'Context']]);
+        DiagramVersion::factory()->for($this->repository)->create(['processing_run_id' => $this->runs[self::A]->id, 'sha' => self::A, 'type' => DiagramType::Flow, 'key' => 'fluxul-vechi', 'mermaid' => "flowchart TD\n  vechi --> b", 'meta' => ['title' => 'Fluxul vechi', 'sources' => [['path' => 'app.php', 'start_line' => 1, 'end_line' => 2]]]]);
         DiagramVersion::factory()->for($this->repository)->create(['processing_run_id' => $this->runs[self::B]->id, 'sha' => self::B, 'type' => DiagramType::Flow, 'key' => 'fluxul-vechi', 'mermaid' => null, 'meta' => null]);
-        DiagramVersion::factory()->for($this->repository)->create(['processing_run_id' => $this->runs[self::C]->id, 'sha' => self::C, 'mermaid' => 'flowchart TB; acum']);
+        DiagramVersion::factory()->for($this->repository)->create(['processing_run_id' => $this->runs[self::C]->id, 'sha' => self::C, 'mermaid' => "flowchart TB\n  acum --> b"]);
 
         $this->get("/repositories/{$this->repository->id}/diagrams?sha=".self::A)
             ->assertOk()
             ->assertInertia(fn (Assert $inertia) => $inertia
-                ->where('diagrams.layers.mermaid', 'flowchart TB; la-a')
+                ->where('diagrams.layers.mermaid', "flowchart TB\n  la_a --> b")
                 ->where('diagrams.layers.source_sha', self::A)
-                ->where('diagrams.context.mermaid', 'flowchart TB; context')
+                ->where('diagrams.context.mermaid', "flowchart TB\n  context --> b")
                 ->has('diagrams.flows', 1)
                 ->where('diagrams.flows.0.sources.0.url', "https://github.com/{$this->repository->owner}/{$this->repository->name}/blob/".self::A.'/app.php#L1-L2')
                 ->where('time_travel.selected', self::A)
@@ -179,11 +179,11 @@ class TimeTravelTest extends TestCase
         $this->get("/repositories/{$this->repository->id}/diagrams?sha=".self::B)
             ->assertInertia(fn (Assert $inertia) => $inertia
                 ->where('diagrams.flows', [])
-                ->where('diagrams.layers.mermaid', 'flowchart TB; la-a'));
+                ->where('diagrams.layers.mermaid', "flowchart TB\n  la_a --> b"));
 
         $this->get("/repositories/{$this->repository->id}/diagrams")
             ->assertInertia(fn (Assert $inertia) => $inertia
-                ->where('diagrams.layers.mermaid', 'flowchart TB; acum')
+                ->where('diagrams.layers.mermaid', "flowchart TB\n  acum --> b")
                 ->where('time_travel.selected', null)
                 ->where('time_travel.changes', null));
     }

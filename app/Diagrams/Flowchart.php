@@ -13,6 +13,11 @@ namespace App\Diagrams;
 final class Flowchart
 {
     /**
+     * A diagram with fewer boxes than this says nothing (see saysSomething()).
+     */
+    public const MIN_NODES = 2;
+
+    /**
      * The configuration written above every diagram; extra ELK options go in place of {elk}.
      */
     private const FRONT_MATTER = <<<'YAML'
@@ -52,6 +57,20 @@ final class Flowchart
     private int $depth = 1;
 
     /**
+     * The ids of the boxes drawn (groups are not boxes).
+     *
+     * @var array<string, true>
+     */
+    private array $nodeIds = [];
+
+    /**
+     * The arrows drawn, as [from, to] (invisible links are not arrows).
+     *
+     * @var list<array{string, string}>
+     */
+    private array $arrows = [];
+
+    /**
      * @param  'TB'|'LR'  $direction  top to bottom, or left to right
      * @param  array<string, string>  $elkOptions  ELK layout options, for example ['nodePlacementStrategy' => 'SIMPLE']
      */
@@ -73,6 +92,8 @@ final class Flowchart
             default => "{$id}@{ shape: {$shape}, label: \"{$label}\" }",
         };
 
+        $this->nodeIds[$id] = true;
+
         return $this->add($statement, $id, $class);
     }
 
@@ -82,6 +103,8 @@ final class Flowchart
      */
     public function iconNode(string $id, string $icon, string $label, ?string $class = null): self
     {
+        $this->nodeIds[$id] = true;
+
         return $this->add("{$id}@{ icon: \"{$icon}\", form: \"rounded\", label: \"{$label}\", pos: \"b\", h: 44 }", $id, $class);
     }
 
@@ -111,6 +134,8 @@ final class Flowchart
      */
     public function edge(string $from, string $to, ?string $label = null): self
     {
+        $this->arrows[] = [$from, $to];
+
         return $this->add($label === null ? "{$from} --> {$to}" : "{$from} -->|\"{$label}\"| {$to}");
     }
 
@@ -130,6 +155,46 @@ final class Flowchart
         $this->classDefinitions[$name] = $style;
 
         return $this;
+    }
+
+    /**
+     * Whether the diagram says something (the rule every diagram follows before it is saved): at least
+     * two boxes and at least one arrow between two different boxes. A boundary with nothing inside, or
+     * boxes without any arrow, show nothing a reader could learn from.
+     */
+    public function saysSomething(): bool
+    {
+        if (count($this->nodeIds) < self::MIN_NODES) {
+            return false;
+        }
+
+        foreach ($this->arrows as [$from, $to]) {
+            if ($from !== $to && isset($this->nodeIds[$from], $this->nodeIds[$to])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The same rule for a diagram already saved as Mermaid code (an older row, a version of the history):
+     * a flowchart with an arrow between two different ids, or a sequence diagram with a message
+     * between two different participants.
+     */
+    public static function mermaidSaysSomething(string $mermaid): bool
+    {
+        // "a --> b", "a -->|\"uses\"| b", and a box defined on the same line: a["A"] --> b["B"].
+        preg_match_all('/^\s*([A-Za-z0-9_]+)(?:\[[^\]]*\]|\([^)]*\)|@\{[^}]*\})?\s*(?:-->|-\.->|==>)(?:\|[^|]*\|)?\s*([A-Za-z0-9_]+)/m', $mermaid, $arrows, PREG_SET_ORDER);
+        preg_match_all('/^\s*([A-Za-z0-9_]+)\s*(?:-->>|->>|--x|-x|--\)|-\))[+-]?\s*([A-Za-z0-9_]+)\s*:/m', $mermaid, $messages, PREG_SET_ORDER);
+
+        foreach ([...$arrows, ...$messages] as [, $from, $to]) {
+            if ($from !== $to) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

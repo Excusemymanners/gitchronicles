@@ -226,6 +226,30 @@ final class LinkCatalog
     }
 
     /**
+     * The servers a program can be configured to connect to, by role (see LinkScanner::SERVER_SETTING).
+     *
+     * @var array<string, string>
+     */
+    public const SERVERS = [
+        'rendezvous' => 'Rendezvous server',
+        'relay' => 'Relay server',
+        'signaling' => 'Signalling server',
+        'stun' => 'STUN/TURN server',
+    ];
+
+    /**
+     * The role key of a server named in the code: "Signalling" → "signaling", "TURN" → "stun".
+     */
+    public static function server(string $word): string
+    {
+        return match (strtolower($word)) {
+            'signalling', 'signaling' => 'signaling',
+            'stun', 'turn' => 'stun',
+            default => strtolower($word),
+        };
+    }
+
+    /**
      * The plain name of a stored target: "tool:git" → "Git", "service:github" → "GitHub",
      * "service:nodejs.org" → "nodejs.org", "store:queue" → "Job queue".
      */
@@ -236,6 +260,7 @@ final class LinkCatalog
         return match ($type) {
             'tool' => self::TOOLS[$key] ?? $key,
             'store' => self::STORES[$key] ?? ucfirst($key),
+            'server' => self::SERVERS[$key] ?? ucfirst($key).' server',
             default => match (true) {
                 $key === 'github' => 'GitHub',
                 isset(TechnologyCatalog::TECHNOLOGIES[$key]) => TechnologyCatalog::TECHNOLOGIES[$key][0],

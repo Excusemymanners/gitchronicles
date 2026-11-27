@@ -134,11 +134,13 @@ export default function DiagramsContent({ diagrams, repositoryId }: Props) {
     const rootRef = useRef<HTMLDivElement>(null);
     const docsBase = `/repositories/${repositoryId}/docs`;
     const { overview, flows, layers, container, component, context } = diagrams;
+    // A view that says nothing is not saved; once anything is drawn, its place says so in one sentence.
+    const hasDiagrams = Boolean(overview || flows.length > 0 || layers || container || component || context);
 
     const sections = [
         overview && { id: 'cum-functioneaza', label: t('diagrams.explain.nav.how') },
         flows.length > 0 && { id: 'ce-se-intampla', label: t('diagrams.explain.nav.what') },
-        (context || container) && { id: 'cu-ce-comunica', label: t('diagrams.explain.nav.talks') },
+        hasDiagrams && { id: 'cu-ce-comunica', label: t('diagrams.explain.nav.talks') },
         (component || layers) && { id: 'dependente', label: t('diagrams.explain.nav.depends') },
     ].filter((section): section is { id: string; label: string } => Boolean(section));
 
@@ -204,13 +206,24 @@ export default function DiagramsContent({ diagrams, repositoryId }: Props) {
                 </DiagramSection>
             )}
 
-            {(context || container) && (
+            {hasDiagrams && (
                 <DiagramSection id="cu-ce-comunica" title={t('diagrams.explain.questions.talks')} description={t('diagrams.explain.hints.talks')}>
-                    {context && (
+                    <div className="flex flex-col gap-3">
+                        <h3 className="font-display text-lg font-semibold text-ink">{t('diagrams.content.titles.context')}</h3>
+                        {context ? (
+                            <>
+                                {context.caption && <p className="max-w-3xl text-sm text-ink-muted">{context.caption}</p>}
+                                <ArchitectureView diagram={context} title={t('diagrams.content.titles.context')} docsBase={docsBase} legend={legendFor(context, LEGENDS.context)} />
+                                {context.build_tools.length > 0 && <p className="max-w-3xl text-sm text-ink-subtle">{t('diagrams.content.builtWith', { items: context.build_tools.join(', ') })}</p>}
+                            </>
+                        ) : (
+                            <NothingToShow text={t('diagrams.content.nothingToShow.context')} />
+                        )}
+                    </div>
+                    {!container && (
                         <div className="flex flex-col gap-3">
-                            <h3 className="font-display text-lg font-semibold text-ink">{t('diagrams.content.titles.context')}</h3>
-                            {context.caption && <p className="max-w-3xl text-sm text-ink-muted">{context.caption}</p>}
-                            <ArchitectureView diagram={context} title={t('diagrams.content.titles.context')} docsBase={docsBase} legend={legendFor(context, LEGENDS.context)} />
+                            <h3 className="font-display text-lg font-semibold text-ink">{t('diagrams.content.titles.container')}</h3>
+                            <NothingToShow text={t('diagrams.content.nothingToShow.container')} />
                         </div>
                     )}
                     {container && (
@@ -248,6 +261,7 @@ export default function DiagramsContent({ diagrams, repositoryId }: Props) {
                                     <Unconnected items={component.unconnected} />
                                 </div>
                             )}
+                            {!component && <NothingToShow text={t('diagrams.content.nothingToShow.component')} />}
                             {layers && (
                                 <div className="flex flex-col gap-3">
                                     <h3 className="font-display text-lg font-semibold text-ink">{layers.title}</h3>
@@ -271,12 +285,18 @@ export default function DiagramsContent({ diagrams, repositoryId }: Props) {
                                     )}
                                 </div>
                             )}
+                            {!layers && <NothingToShow text={t('diagrams.content.nothingToShow.layers')} />}
                         </div>
                     </details>
                 </DiagramSection>
             )}
         </div>
     );
+}
+
+/** The one honest sentence shown in place of a view that could not say anything (no two connected boxes). */
+function NothingToShow({ text }: { text: string }) {
+    return <p className="max-w-3xl rounded-lg border border-dashed border-line-strong px-4 py-3 text-sm text-ink-muted">{text}</p>;
 }
 
 /** "Also in the repository, not connected by anything we could detect: …" (nothing when everything is connected). */

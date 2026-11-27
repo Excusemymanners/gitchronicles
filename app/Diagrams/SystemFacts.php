@@ -2,6 +2,7 @@
 
 namespace App\Diagrams;
 
+use App\Analysis\EvidencePhase;
 use App\Analysis\LinkCatalog;
 use App\Analysis\LinkScanner;
 use App\Analysis\ModuleGrouper;
@@ -13,7 +14,8 @@ use Illuminate\Support\Facades\DB;
  * Everything the big picture ("How <name> works") and the flows are checked against, gathered once:
  * the application modules (with their layer, size, links in and out and the first sentence of their
  * documentation page), every connection between them with its kinds (imports and code_links), what each
- * module uses outside the code (programs, services, stores), and the places in the code that start the
+ * module uses outside the code at run time (programs, services, stores; what only build, packaging and release
+ * files use is listed apart as build_targets), and the places in the code that start the
  * work (routes, dispatched jobs, schedules, rendered pages, programs started). Plain arrays, so the
  * validators can be tested without a database.
  */
@@ -37,7 +39,7 @@ final class SystemFacts
     /**
      * The facts of one repository.
      *
-     * @return array{modules: array<string, array{id: int, layer: string, lines: int, files: int, in: int, out: int, sentence: string|null}>, links: list<array{from: string, to: string, weight: int, kinds: array<string, int>}>, externals: list<array{module: string, target: string, kind: string, count: int}>, targets: array<string, array{name: string, type: string, count: int}>, entries: list<array{kind: string, from: string, to: string, line: int, excerpt: string}>}
+     * @return array{modules: array<string, array{id: int, layer: string, lines: int, files: int, in: int, out: int, sentence: string|null}>, links: list<array{from: string, to: string, weight: int, kinds: array<string, int>}>, externals: list<array{module: string, target: string, kind: string, count: int}>, targets: array<string, array{name: string, type: string, count: int}>, build_targets: array<string, array{name: string, count: int}>, entries: list<array{kind: string, from: string, to: string, line: int, excerpt: string}>}
      */
     public function collect(Repository $repository): array
     {
@@ -53,7 +55,23 @@ final class SystemFacts
         $links = array_map(fn (array $link): array => [
             'from' => $paths[$link['from']], 'to' => $paths[$link['to']], 'weight' => $link['weight'], 'kinds' => $link['kinds'],
         ], $this->overview->linksBetween($repository, $modules));
-        $externals = array_map(fn (array $row): array => [...$row, 'module' => $paths[$row['module']]], $this->overview->externalLinks($repository, $modules));
+        // Only what the code does at run time is evidence of how the product works; what build, packaging and
+        // release files use is kept apart (EvidencePhase) and only named under the context diagram.
+        $externals = [];
+        $build = [];
+
+        foreach ($this->overview->externalEvidence($repository, $modules) as $row) {
+            $phase = $row['phase'];
+            unset($row['phase']);
+            $row['module'] = $paths[$row['module']];
+
+            if ($phase === EvidencePhase::RUN) {
+                $externals[] = $row;
+            } else {
+                $build[] = $row;
+            }
+        }
+
         $sentences = ArchitectureReader::moduleSentences($repository, $paths->values()->all());
         $in = [];
         $out = [];
@@ -72,6 +90,17 @@ final class SystemFacts
 
         uasort($targets, fn (array $a, array $b): int => $b['count'] <=> $a['count']);
 
+        $buildTargets = [];
+
+        foreach ($build as $row) {
+            if (! isset($targets[$row['target']]) && ! str_starts_with($row['target'], 'store:')) {
+                $buildTargets[$row['target']] ??= ['name' => LinkCatalog::name($row['target']), 'count' => 0];
+                $buildTargets[$row['target']]['count'] += $row['count'];
+            }
+        }
+
+        uasort($buildTargets, fn (array $a, array $b): int => $b['count'] <=> $a['count']);
+
         return [
             'modules' => $modules->mapWithKeys(fn (Module $module): array => [$module->path => [
                 'id' => $module->id,
@@ -85,6 +114,7 @@ final class SystemFacts
             'links' => $links,
             'externals' => $externals,
             'targets' => $targets,
+            'build_targets' => $buildTargets,
             'entries' => $this->entries($repository, $paths->keys()->all()),
         ];
     }

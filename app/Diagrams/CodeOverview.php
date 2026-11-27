@@ -2,6 +2,7 @@
 
 namespace App\Diagrams;
 
+use App\Analysis\EvidencePhase;
 use App\Models\CodeSymbol;
 use App\Models\FileImport;
 use App\Models\Module;
@@ -154,6 +155,38 @@ final class CodeOverview
             ->get()
             ->map(fn (object $row): array => ['module' => (int) $row->module, 'target' => (string) $row->target, 'kind' => (string) $row->kind, 'count' => (int) $row->links])
             ->all();
+    }
+
+    /**
+     * The same rows as externalLinks(), each also with the phase of the files it was found in (EvidencePhase):
+     * "run" for the code that runs when the product is used, "build" for build, packaging, release and CI files.
+     * A module whose build script and run-time code use the same program gets one row of each phase.
+     *
+     * @param  Collection<int, Module>  $modules
+     * @return list<array{module: int, target: string, kind: string, count: int, phase: string}>
+     */
+    public function externalEvidence(Repository $repository, Collection $modules): array
+    {
+        $rows = DB::table('code_links')
+            ->join('repository_files', 'repository_files.id', '=', 'code_links.repository_file_id')
+            ->where('code_links.repository_id', $repository->id)
+            ->whereNotNull('code_links.target')
+            ->whereIn('repository_files.module_id', $modules->pluck('id'))
+            ->groupBy('repository_files.module_id', 'repository_files.path', 'code_links.target', 'code_links.kind')
+            ->orderBy('code_links.target')
+            ->selectRaw('repository_files.module_id as module, repository_files.path, code_links.target, code_links.kind, count(*) as links')
+            ->get();
+
+        $evidence = [];
+
+        foreach ($rows as $row) {
+            $phase = EvidencePhase::of((string) $row->path);
+            $key = "{$row->module}|{$row->target}|{$row->kind}|{$phase}";
+            $evidence[$key] ??= ['module' => (int) $row->module, 'target' => (string) $row->target, 'kind' => (string) $row->kind, 'count' => 0, 'phase' => $phase];
+            $evidence[$key]['count'] += (int) $row->links;
+        }
+
+        return array_values($evidence);
     }
 
     /**

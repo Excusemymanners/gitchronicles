@@ -28,6 +28,13 @@ final class TechnologyCatalog
         'javascript' => ['JavaScript', TechnologyRole::Language, 'logos:javascript'],
         'python' => ['Python', TechnologyRole::Language, 'logos:python'],
         'go' => ['Go', TechnologyRole::Language, 'logos:go'],
+        // Without a logo in the bundled icon pack: drawn as plain boxes.
+        'rust' => ['Rust', TechnologyRole::Language, null],
+        'java' => ['Java', TechnologyRole::Language, null],
+        'dotnet' => ['.NET', TechnologyRole::Language, null],
+        'flutter' => ['Flutter', TechnologyRole::Ui, null],
+        'android' => ['Android', TechnologyRole::Ui, null],
+        'ios' => ['iOS', TechnologyRole::Ui, null],
 
         // Web frameworks on the server
         'laravel' => ['Laravel', TechnologyRole::Backend, 'logos:laravel'],

@@ -4,6 +4,9 @@ namespace Tests\Feature\Diagrams;
 
 use App\Analysis\RepositoryAnalyzer;
 use App\Diagrams\ArchitectureDiagramBuilder;
+use App\Diagrams\Flowchart;
+use App\Diagrams\SystemFacts;
+use App\Models\CodeLink;
 use App\Models\FileImport;
 use App\Models\Module;
 use App\Models\ModuleDependency;
@@ -46,7 +49,8 @@ class ArchitectureDiagramBuilderTest extends TestCase
         $this->assertStringContainsString('p1_app -->|"Reads and writes"| store_postgresql', $mermaid);
         $this->assertStringContainsString('p1_app -->|"API · HTTPS"| ext_stripe', $mermaid);
         $this->assertStringNotContainsString('store_meilisearch', $mermaid);
-        $this->assertSame(['Meilisearch'], $diagrams['container']['meta']['unconnected']);
+        // The compose service "mail" (an image we do not know) is a container too, connected to nothing.
+        $this->assertSame(['mail', 'Meilisearch'], $diagrams['container']['meta']['unconnected']);
         $this->assertEveryNodeHasAnArrow($mermaid);
         $this->assertContains(['name' => 'Stripe', 'icon' => 'logos:stripe', 'source' => 'composer.json'], $diagrams['container']['meta']['technologies']);
     }
@@ -67,7 +71,8 @@ class ArchitectureDiagramBuilderTest extends TestCase
     {
         $diagrams = $this->buildForFixture();
 
-        $this->assertStringContainsString('system["<b>magazin</b><br>Un magazin mic, folosit ca exemplu în testele analizorului de cod."]', $diagrams['context']['mermaid']);
+        // No GitHub description in the tests and no overview page yet: the README's paragraph is not used.
+        $this->assertStringContainsString('system["magazin"]', $diagrams['context']['mermaid']);
         $this->assertStringContainsString('user -->|"Uses"| system', $diagrams['context']['mermaid']);
         $this->assertStringContainsString('system -->|"Calls"| ext_stripe', $diagrams['context']['mermaid']);
     }
@@ -148,6 +153,48 @@ class ArchitectureDiagramBuilderTest extends TestCase
         $diagrams = $this->build($repository);
 
         $this->assertSame([], $diagrams);
+    }
+
+    public function test_an_empty_containers_diagram_is_not_saved(): void
+    {
+        $repository = Repository::factory()->ready()->create(['name' => 'rustdesk']);
+        $module = Module::factory()->for($repository)->create(['path' => 'libs/portable', 'name' => 'portable', 'file_count' => 1, 'line_count' => 40]);
+        RepositoryFile::factory()->for($repository)->for($module)->create(['path' => 'libs/portable/generate.py', 'language' => 'Python', 'lines' => 40]);
+        // A Python project nobody starts or calls: it would be a boundary with nothing connected inside.
+        $this->cloneFiles($repository, ['libs/portable/requirements.txt' => "brotli\n"]);
+
+        $diagrams = $this->build($repository);
+
+        $this->assertArrayNotHasKey('container', $diagrams);
+        $this->assertArrayNotHasKey('context', $diagrams);
+    }
+
+    public function test_every_saved_architecture_diagram_has_two_boxes_and_an_arrow(): void
+    {
+        foreach ($this->buildForFixture() as $type => $diagram) {
+            $this->assertTrue(Flowchart::mermaidSaysSomething($diagram['mermaid']), "{$type} says nothing");
+        }
+    }
+
+    public function test_programs_only_build_scripts_start_are_listed_under_the_context_not_drawn(): void
+    {
+        $repository = Repository::factory()->ready()->create(['name' => 'rustdesk']);
+        $src = Module::factory()->for($repository)->create(['path' => 'src', 'name' => 'src', 'file_count' => 1, 'line_count' => 400]);
+        $flutter = Module::factory()->for($repository)->create(['path' => 'flutter', 'name' => 'flutter', 'file_count' => 1, 'line_count' => 300]);
+        $common = RepositoryFile::factory()->for($repository)->for($src)->create(['path' => 'src/common.rs', 'language' => 'Rust', 'lines' => 400]);
+        $script = RepositoryFile::factory()->for($repository)->for($flutter)->create(['path' => 'flutter/build_fdroid.sh', 'language' => 'Shell', 'lines' => 300]);
+        CodeLink::factory()->create(['repository_file_id' => $common->id, 'kind' => 'calls', 'target' => 'service:github', 'excerpt' => 'https://github.com/rustdesk/rustdesk/releases']);
+        CodeLink::factory()->create(['repository_file_id' => $script->id, 'kind' => 'runs', 'target' => 'tool:git', 'excerpt' => 'git apply patch']);
+        CodeLink::factory()->create(['repository_file_id' => $script->id, 'kind' => 'calls', 'target' => 'service:github', 'excerpt' => 'curl https://github.com/x']);
+
+        $facts = app(SystemFacts::class)->collect($repository);
+        $context = $this->build($repository)['context'];
+
+        $this->assertSame([['module' => 'src', 'target' => 'service:github', 'kind' => 'calls', 'count' => 1]], $facts['externals']);
+        $this->assertSame(['tool:git'], array_keys($facts['build_targets']));
+        $this->assertStringContainsString('system -->|"Calls"| ext_github', $context['mermaid']);
+        $this->assertStringNotContainsString('tool_git', $context['mermaid']);
+        $this->assertSame(['Git'], $context['meta']['build_tools']);
     }
 
     /**

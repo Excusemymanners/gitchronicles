@@ -50,6 +50,8 @@ class DiagramResource extends JsonResource
             'main' => (bool) ($meta['main'] ?? false),
             'legend' => $meta['legend'] ?? [],
             'unconnected' => $meta['unconnected'] ?? [],
+            // The programs and services found only in build, packaging and release files (context view).
+            'build_tools' => $meta['build_tools'] ?? [],
             'parts' => $this->parts($meta['parts'] ?? []),
             'steps' => $this->type === DiagramType::Overview ? $this->arrows($meta['evidence'] ?? []) : $this->steps($meta),
         ];

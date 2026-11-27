@@ -50,6 +50,24 @@ class DiagramsPageTest extends TestCase
         );
     }
 
+    public function test_a_saved_diagram_that_says_nothing_is_not_shown(): void
+    {
+        $repository = Repository::factory()->ready()->create();
+        Diagram::factory()->for($repository)->create();
+        Diagram::factory()->for($repository)->create([
+            'type' => DiagramType::Container,
+            'mermaid' => "flowchart LR\n  subgraph system[\"<b>rustdesk</b>\"]\n    p1_app[\"portable\"]\n  end\n",
+            'meta' => ['title' => 'Containers', 'unconnected' => ['portable']],
+        ]);
+
+        $this->get("/repositories/{$repository->id}/diagrams")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('diagrams.container', null)
+                ->whereNot('diagrams.layers', null)
+            );
+    }
+
     public function test_a_diagram_node_links_to_its_module_page_only_when_the_page_exists(): void
     {
         $repository = Repository::factory()->ready()->create();

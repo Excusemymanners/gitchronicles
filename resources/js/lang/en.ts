@@ -459,6 +459,13 @@ const en = {
             emptyText: 'We draw them from the code analysis, after processing. A project without code files (for example just a README) has no diagrams.',
             nav: 'Diagrams on this page',
             drawnFrom: 'Drawn from commit {sha}, from the code analysis and the project files.',
+            nothingToShow: {
+                context: 'No users or outside systems that this project talks to while it runs could be detected.',
+                container: 'No separately running parts could be detected in this repository.',
+                component: 'No modules linked to each other could be detected.',
+                layers: 'No layers of code linked to each other could be detected.',
+            },
+            builtWith: 'Built and released with: {items}.',
             sections: {
                 flow: 'How it works',
                 layers: 'Layers',

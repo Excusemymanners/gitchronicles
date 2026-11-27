@@ -418,6 +418,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Diagrams
+    |--------------------------------------------------------------------------
+    |
+    | - github_description: the context diagram describes the system with the description GitHub shows for
+    |   the repository (one request to the public API, cached, see App\Media\GitHubMetadata); off in the
+    |   tests, which never use the network. Without it, the first sentence of the overview page is used.
+    |
+    */
+
+    'diagrams' => [
+        'github_description' => (bool) env('DIAGRAMS_GITHUB_DESCRIPTION', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Limits of the git history import
     |--------------------------------------------------------------------------
     |

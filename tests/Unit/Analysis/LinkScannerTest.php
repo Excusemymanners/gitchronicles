@@ -201,6 +201,23 @@ class LinkScannerTest extends TestCase
         $this->assertNotContains(['bin/install.sh', 6, 'runs', 'tool:wget'], $links);
     }
 
+    public function test_servers_named_in_settings_and_constants_are_found(): void
+    {
+        $links = $this->scan([
+            'src/client.rs' => "use config::{RELAY_PORT, RENDEZVOUS_PORT};\nlet key = \"custom-rendezvous-server\";\nlet relay_server = x;\nasync fn stun_test(stun_server: String) {}\n// the relay server is a comment\n",
+            'src/peer.ts' => "const signalingUrl = settings.signalling_url;\nconst turnServers = [];\nreturn value;\n",
+        ], languages: ['src/client.rs' => 'Rust', 'src/peer.ts' => 'TypeScript']);
+
+        $this->assertContains(['src/client.rs', 1, 'connects', 'server:relay'], $links);
+        $this->assertContains(['src/client.rs', 1, 'connects', 'server:rendezvous'], $links);
+        $this->assertContains(['src/client.rs', 2, 'connects', 'server:rendezvous'], $links);
+        $this->assertContains(['src/client.rs', 3, 'connects', 'server:relay'], $links);
+        $this->assertContains(['src/client.rs', 4, 'connects', 'server:stun'], $links);
+        $this->assertContains(['src/peer.ts', 1, 'connects', 'server:signaling'], $links);
+        $this->assertContains(['src/peer.ts', 2, 'connects', 'server:stun'], $links);
+        $this->assertSame([], array_filter($links, fn (array $link): bool => ($link[0] === 'src/client.rs' && $link[1] === 5) || ($link[0] === 'src/peer.ts' && $link[1] === 3)));
+    }
+
     public function test_a_workspace_package_imported_by_name_points_to_its_entry_file(): void
     {
         $links = $this->scan([

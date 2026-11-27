@@ -134,6 +134,8 @@ export type Diagram = {
     legend: string[];
     /** What was left out because nothing connects it. */
     unconnected: string[];
+    /** What only the build, packaging and release files use (listed under the context view). */
+    build_tools: string[];
     parts: DiagramPart[];
     steps: DiagramStep[];
 };

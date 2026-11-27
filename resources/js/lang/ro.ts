@@ -457,6 +457,13 @@ const ro: Dictionary = {
             emptyText: 'Le desenăm din analiza codului, după procesare. Un proiect fără fișiere de cod (de exemplu doar un README) nu are diagrame.',
             nav: 'Diagramele de pe pagină',
             drawnFrom: 'Desenate din commitul {sha}, din analiza codului și din fișierele proiectului.',
+            nothingToShow: {
+                context: 'Nu am putut găsi utilizatori sau sisteme externe cu care proiectul comunică în timp ce rulează.',
+                container: 'Nu am putut găsi în acest repository părți care rulează separat.',
+                component: 'Nu am putut găsi module legate între ele.',
+                layers: 'Nu am putut găsi straturi de cod legate între ele.',
+            },
+            builtWith: 'Construit și publicat cu: {items}.',
             sections: {
                 flow: 'Cum funcționează',
                 layers: 'Straturi',

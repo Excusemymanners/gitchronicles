@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Repository;
 
 use App\Diagrams\DiagramHistory;
+use App\Diagrams\Flowchart;
 use App\Enums\DiagramType;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\DiagramResource;
@@ -59,13 +60,16 @@ class DiagramsController extends Controller
 
     /**
      * The diagrams grouped for the page: the flows in the order Claude wrote them,
-     * then one entry per architecture view (null when that view has no data).
+     * then one entry per architecture view (null when that view has no data or says nothing).
      *
      * @param  Collection<int, Diagram>  $diagrams
      * @return array{overview: array<string, mixed>|null, flows: list<array<string, mixed>>, layers: array<string, mixed>|null, container: array<string, mixed>|null, component: array<string, mixed>|null, context: array<string, mixed>|null}
      */
     private function grouped(Collection $diagrams): array
     {
+        // A diagram that says nothing (saved before the rule, or an old version) is not shown either.
+        $diagrams = $diagrams->filter(fn (Diagram $diagram): bool => Flowchart::mermaidSaysSomething((string) $diagram->mermaid));
+
         $view = function (DiagramType $type) use ($diagrams): ?array {
             $diagram = $diagrams->first(fn (Diagram $diagram): bool => $diagram->type === $type);
 

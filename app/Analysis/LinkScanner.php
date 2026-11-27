@@ -41,7 +41,15 @@ final class LinkScanner
         'stores' => 'reads and writes',
         'queues' => 'queues work on',
         'links' => 'links to',
+        'connects' => 'connects to',
     ];
+
+    /**
+     * A setting or constant that names a server the program connects to while it runs (a rendezvous, relay,
+     * signalling or STUN/TURN server): RENDEZVOUS_PORT, relay_server, "custom-rendezvous-server", ... The
+     * first group is the server's role (LinkCatalog::SERVERS).
+     */
+    private const SERVER_SETTING = '/\b(rendezvous|relay|signall?ing|stun|turn)[_-]?(?:servers?|hosts?|ports?|urls?|addr(?:ess)?)\b/i';
 
     /**
      * A bigger file is not read.
@@ -180,7 +188,8 @@ final class LinkScanner
     private function scanLines(string $path, string $language, string $source, LinkTargets $targets): array
     {
         $links = [];
-        $sendsRequests = isset(self::HTTP_CLIENTS[$language]) && preg_match(self::HTTP_CLIENTS[$language], $source) === 1;
+        // A minified file (a line longer than 2,000 characters) is a bundled library, not the project's own code.
+        $sendsRequests = isset(self::HTTP_CLIENTS[$language]) && preg_match(self::HTTP_CLIENTS[$language], $source) === 1 && preg_match('/^.{2000,}$/m', $source) !== 1;
         $startsPrograms = $language === 'Shell' || array_filter(self::PROCESS_PATTERNS[$language] ?? [], fn (string $pattern): bool => preg_match($pattern, $source) === 1) !== [];
         $inDocstring = false;
 
@@ -207,6 +216,12 @@ final class LinkScanner
                     if (($service = LinkCatalog::service($host)) !== null) {
                         $links[] = $this->link($path, $number, 'calls', null, "service:{$service}", $line);
                     }
+                }
+            }
+
+            if ($language !== 'Shell' && preg_match_all(self::SERVER_SETTING, $line, $servers) > 0) {
+                foreach (array_unique(array_map(LinkCatalog::server(...), $servers[1])) as $server) {
+                    $links[] = $this->link($path, $number, 'connects', null, "server:{$server}", $line);
                 }
             }
 

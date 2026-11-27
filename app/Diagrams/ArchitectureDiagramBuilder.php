@@ -23,7 +23,8 @@ use Illuminate\Support\Collection;
  *    25 dependencies; the other modules are counted in one "+ N more modules" box.
  * 4. "Context" (C4 level 1): who uses the system and which external systems it talks to.
  *
- * A view without data is not drawn at all (a repository with only a README gets no diagrams).
+ * A view without data is not drawn at all (a repository with only a README gets no diagrams), and neither
+ * is a view that says nothing: every diagram needs at least two boxes with an arrow between them.
  *
  * Every label inside the Mermaid code, and each diagram's title and caption, is in the content language
  * (English, see App\Support\ContentLanguage).
@@ -127,6 +128,11 @@ final class ArchitectureDiagramBuilder
     public const MAX_TOOLS = 5;
 
     /**
+     * The line under the context diagram names at most this many build and release tools.
+     */
+    public const MAX_BUILD_TOOLS = 8;
+
+    /**
      * The role of each module in plain words (module path => role), for the dependency maps: the part of
      * the big picture it belongs to, or the first clause of its documentation page, or its folder name.
      *
@@ -142,6 +148,8 @@ final class ArchitectureDiagramBuilder
         private CodeOverview $overview,
         private ArchitectureFacts $facts,
         private SystemFacts $systemFacts,
+        private SystemDescription $description,
+        private ContainerDetector $containers,
     ) {}
 
     /**
@@ -158,12 +166,15 @@ final class ArchitectureDiagramBuilder
         $this->roles = $this->moduleRoles($repository, $modules);
 
         $facts = $this->systemFacts->collect($repository);
+        // The parts that run on their own beyond the web projects, and the compose services (ContainerDetector).
+        $plan = $this->containers->detect($repository);
+        $plan['compose'] = $this->containers->composeServices($repository);
 
         return array_values(array_filter([
             $this->layersView($repository, $modules, $dependencies, $excluded),
-            $this->containerView($repository, $report, $facts),
+            $this->containerView($repository, $report, $facts, $plan),
             $this->componentsDiagram($repository, $modules, $dependencies),
-            $this->contextView($repository, $report, $facts),
+            $this->contextView($repository, $report, $facts, $plan),
         ]));
     }
 
@@ -246,11 +257,11 @@ final class ArchitectureDiagramBuilder
      * @param  array<string, mixed>  $facts  SystemFacts
      * @return array{type: DiagramType, key: string, mermaid: string, meta: array<string, mixed>}|null
      */
-    private function containerView(Repository $repository, TechnologyReport $report, array $facts): ?array
+    private function containerView(Repository $repository, TechnologyReport $report, array $facts, array $plan): ?array
     {
         $projects = $this->drawnProjects($report);
 
-        if ($projects === []) {
+        if ($projects === [] && $plan['parts'] === [] && $plan['compose']['services'] === []) {
             return null;
         }
 
@@ -261,12 +272,31 @@ final class ArchitectureDiagramBuilder
         $pending = [];
         $mainOf = [];
         $workerOf = [];
+        $storeFor = [];
         $hasPeople = false;
 
         foreach ($projects as $index => $project) {
             $prefix = 'p'.($index + 1);
             $server = $project->first(TechnologyRole::Fullstack) ?? $project->first(TechnologyRole::Backend);
             $pages = $project->first(TechnologyRole::Ui);
+
+            // Python code without a web framework runs on its own only when something starts it (an entry point).
+            // A folder that is also a Rust, Go or app project (ContainerDetector) is drawn as that part instead.
+            if ($server === null && $pages === null && $project->uses('python') && (in_array($project->folder, array_column($plan['parts'], 'folder'), true) || ! $this->containers->hasPythonEntryPoint($repository, $project->folder))) {
+                continue;
+            }
+
+            // A Go module with main packages is drawn as those programs; what its shared code uses reaches them
+            // through the imports (evidenceEdges).
+            if ($server === null && $pages === null && $project->uses('go') && $this->hasPartsInside($plan['parts'], $project->folder, 'go')) {
+                // Its database and cache are drawn, used by the programs whose code reads and writes them.
+                foreach ([...$project->withRole(TechnologyRole::Database), ...$project->withRole(TechnologyRole::Cache)] as $store) {
+                    $stores[$store->key] ??= $store;
+                    $storeFor[$store->role === TechnologyRole::Database ? 'database' : 'cache'] ??= $store->key;
+                }
+
+                continue;
+            }
             $serverLanguages = $this->serverLanguages($project);
             $serverId = null;
             $pagesId = null;
@@ -288,9 +318,10 @@ final class ArchitectureDiagramBuilder
 
             if ($pages !== null) {
                 $pagesId = "{$prefix}_ui";
-                $title = $this->projectTitle($repository, $project, 'Web interface', $serverId !== null ? 'interface' : null);
+                $desktop = $project->uses('electron');
+                $title = $this->projectTitle($repository, $project, $desktop ? 'Desktop app' : 'Web interface', $serverId !== null ? 'interface' : null);
                 $details = $this->joinNames([$pages, $this->pagesLanguage($project)]);
-                $pending[$pagesId] = [$pages, $title, [$details, 'Pages in the browser'], false];
+                $pending[$pagesId] = [$pages, $title, [$details, $desktop ? 'Window on the desktop (Electron)' : 'Pages in the browser'], false];
 
                 if ($serverId !== null) {
                     $edges[] = [$pagesId, $serverId, $project->uses('inertia') ? 'Inertia requests · HTTP' : 'HTTP requests'];
@@ -328,7 +359,25 @@ final class ArchitectureDiagramBuilder
             }
         }
 
-        array_push($edges, ...$this->evidenceEdges($projects, $facts, $mainOf, $workerOf, $externals));
+        // The parts that run on their own beyond the web projects: Rust programs, Flutter, Android and iOS apps,
+        // Go programs, Tauri; a folder already drawn as a web project keeps its box.
+        foreach ($plan['parts'] as $id => $part) {
+            if (isset($mainOf[$part['folder']])) {
+                continue;
+            }
+
+            $pending[$id] = [$part['technology'], $part['title'], $part['details'], false];
+            $mainOf[$part['folder']] = $id;
+
+            if ($part['people']) {
+                $edges[] = ['user', $id, $hasPeople ? '' : 'Uses'];
+                $hasPeople = true;
+            }
+        }
+
+        array_push($edges, ...array_filter($plan['edges'], fn (array $edge): bool => isset($pending[$edge[0]], $pending[$edge[1]])));
+        array_push($edges, ...$this->composeEdges($plan['compose'], $mainOf, $pending, $stores));
+        array_push($edges, ...$this->evidenceEdges(array_keys($mainOf), $facts, $mainOf, $workerOf, $externals, $storeFor));
 
         // Servers started by docker-compose or Kubernetes next to the code, only when something uses them.
         foreach ($report->shared as $technology) {
@@ -373,8 +422,13 @@ final class ArchitectureDiagramBuilder
 
         return $this->diagram(DiagramType::Container, $chart, [
             'title' => 'Containers',
-            'caption' => 'The parts that run separately, connected by what the code shows: the technologies found in '.$this->sourcesSentence($report).', the programs the code starts and the services it calls; an arrow points from the caller to what it calls.',
-            'technologies' => array_map(fn (Technology $technology): array => $technology->toArray(), $report->all()),
+            'caption' => 'The parts that run separately, connected by what the code shows: the technologies found in '.$this->sourcesSentence($report, array_column(array_intersect_key($plan['parts'], $connected), 'manifest')).', the programs the code starts and the services it calls; an arrow points from the caller to what it calls.',
+            // The technologies of the manifests, then those of the parts found beyond them (Rust, Flutter, ...),
+            // each with the file that proves it.
+            'technologies' => array_values(array_map(
+                fn (Technology $technology): array => $technology->toArray(),
+                array_reduce([...$report->all(), ...array_filter(array_column($plan['parts'], 'technology'))], fn (array $unique, Technology $technology): array => $unique + [$technology->key => $technology], []),
+            )),
             'hidden_projects' => count($report->projects) - count($projects),
             'unconnected' => $unconnected,
         ]);
@@ -386,21 +440,24 @@ final class ArchitectureDiagramBuilder
      * code that uses them runs in the background jobs (the jobs and the modules they call), else from the
      * project's main container.
      *
-     * @param  list<DetectedProject>  $projects
+     * @param  list<string>  $folders  the folders of the containers drawn
      * @param  array<string, mixed>  $facts
      * @param  array<string, string>  $mainOf  project folder => container id
      * @param  array<string, string>  $workerOf  project folder => worker container id
      * @param  array<string, array{name: string, icon: string|null, tool: bool}>  $externals
+     * @param  array<string, string>  $storeFor  "database" / "cache" => the store drawn for that use (Go programs)
      * @return list<array{string, string, string}>
      */
-    private function evidenceEdges(array $projects, array $facts, array $mainOf, array $workerOf, array &$externals): array
+    private function evidenceEdges(array $folders, array $facts, array $mainOf, array $workerOf, array &$externals, array $storeFor = []): array
     {
-        $projectOf = function (string $modulePath) use ($projects): ?string {
+        $projectOf = function (string $modulePath) use ($folders): ?string {
             $best = null;
 
-            foreach ($projects as $project) {
-                if (($project->folder === '' || $modulePath === $project->folder || str_starts_with($modulePath, $project->folder.'/')) && strlen($project->folder) >= strlen($best ?? '')) {
-                    $best = $project->folder;
+            foreach ($folders as $folder) {
+                $folder = (string) $folder;
+
+                if (($folder === '' || $modulePath === $folder || str_starts_with($modulePath, $folder.'/')) && strlen($folder) >= strlen($best ?? '')) {
+                    $best = $folder;
                 }
             }
 
@@ -418,10 +475,28 @@ final class ArchitectureDiagramBuilder
             }
         }
 
-        $caller = function (string $module) use ($projectOf, $mainOf, $workerOf, $background): ?string {
+        $owner = function (string $module) use ($projectOf, $mainOf, $workerOf, $background): ?string {
             $project = $projectOf($module);
 
             return $project === null ? null : (isset($background[$module]) && isset($workerOf[$project]) ? $workerOf[$project] : ($mainOf[$project] ?? null));
+        };
+
+        // Code outside every container's folder (the shared packages of Go programs, for example) belongs to
+        // the containers whose code imports it, up to two steps away.
+        $caller = function (string $module) use ($owner, $facts): array {
+            if (($container = $owner($module)) !== null) {
+                return [$container];
+            }
+
+            $callers = [];
+            $modules = [$module];
+
+            for ($step = 0; $step < 2 && $callers === []; $step++) {
+                $modules = array_column(array_filter($facts['links'], fn (array $link): bool => in_array($link['to'], $modules, true)), 'from');
+                $callers = array_values(array_unique(array_filter(array_map($owner, $modules))));
+            }
+
+            return $callers;
         };
 
         $edges = [];
@@ -430,8 +505,10 @@ final class ArchitectureDiagramBuilder
             $from = $projectOf($link['from']);
             $to = $projectOf($link['to']);
 
-            if (isset($link['kinds']['runs']) && $from !== null && $to !== null && $from !== $to && isset($mainOf[$to]) && ($start = $caller($link['from'])) !== null) {
-                $edges[] = [$start, $mainOf[$to], 'Runs'];
+            if (isset($link['kinds']['runs']) && $from !== null && $to !== null && $from !== $to && isset($mainOf[$to])) {
+                foreach ($caller($link['from']) as $start) {
+                    $edges[] = [$start, $mainOf[$to], 'Runs'];
+                }
             }
         }
 
@@ -439,9 +516,17 @@ final class ArchitectureDiagramBuilder
 
         foreach ($facts['externals'] as $row) {
             [$type, $key] = explode(':', $row['target'], 2);
-            $start = $caller($row['module']);
+            $starts = $caller($row['module']);
 
-            if ($start === null || ! isset($drawn[$row['target']]) || $key === 'mail') {
+            if ($type === 'store' && isset($storeFor[$key])) {
+                foreach ($starts as $start) {
+                    $edges[] = [$start, "store_{$storeFor[$key]}", 'Reads and writes'];
+                }
+
+                continue;
+            }
+
+            if ($starts === [] || ! isset($drawn[$row['target']]) || $key === 'mail') {
                 continue;
             }
 
@@ -451,10 +536,87 @@ final class ArchitectureDiagramBuilder
                 'icon' => $key === 'github' ? 'logos:github-icon' : (TechnologyCatalog::TECHNOLOGIES[$key][2] ?? null),
                 'tool' => $type === 'tool',
             ];
-            $edges[] = [$start, ($externals[$key]['tool'] ? 'tool_' : 'ext_').$key, $type === 'tool' ? 'Runs' : 'Calls · HTTPS'];
+
+            foreach ($starts as $start) {
+                $edges[] = [$start, ($externals[$key]['tool'] ? 'tool_' : 'ext_').$key, match ($type) {
+                    'tool' => 'Runs',
+                    'server' => 'Connects to',
+                    default => 'Calls · HTTPS',
+                }];
+            }
         }
 
         return $edges;
+    }
+
+    /**
+     * The arrows of the compose services: a service built from a folder that is already drawn is that box,
+     * a database, cache or broker image is a store, any other service gets a box of its own.
+     *
+     * @param  array{services: array<string, array<string, mixed>>, edges: list<array{string, string, string}>}  $compose
+     * @param  array<string, string>  $mainOf  folder => container id
+     * @param  array<string, array{0: Technology|null, 1: string, 2: array<int, string>, 3: bool}>  $pending
+     * @param  array<string, Technology>  $stores
+     * @return list<array{string, string, string}>
+     */
+    private function composeEdges(array $compose, array &$mainOf, array &$pending, array &$stores): array
+    {
+        $idOf = [];
+
+        foreach ($compose['services'] as $name => $service) {
+            if ($service['store'] && $service['technology'] !== null) {
+                $stores[$service['technology']->key] ??= $service['technology'];
+                $idOf[$name] = "store_{$service['technology']->key}";
+            } elseif ($service['folder'] !== null && isset($mainOf[$service['folder']])) {
+                $idOf[$name] = $mainOf[$service['folder']];
+            } elseif ($service['folder'] === null && ($folder = $this->folderNamed($mainOf, (string) $name)) !== null) {
+                // An image built elsewhere from the folder of the same name ("vote" → vote/) is that folder's box.
+                $idOf[$name] = $mainOf[$folder];
+            } else {
+                $idOf[$name] = 'svc_'.preg_replace('/[^A-Za-z0-9_]/', '_', (string) $name);
+                $pending[$idOf[$name]] = [$service['technology'], (string) $name, $service['details'], false];
+
+                if ($service['folder'] !== null) {
+                    $mainOf[$service['folder']] ??= $idOf[$name];
+                }
+            }
+        }
+
+        $edges = array_map(fn (array $edge): array => [$idOf[$edge[0]], $idOf[$edge[1]], $edge[2]], $compose['edges']);
+
+        return array_values(array_filter($edges, fn (array $edge): bool => $edge[0] !== $edge[1]));
+    }
+
+    /**
+     * Whether a part of the given technology lies in a folder or below it.
+     *
+     * @param  array<string, array<string, mixed>>  $parts
+     */
+    private function hasPartsInside(array $parts, string $folder, string $technology): bool
+    {
+        foreach ($parts as $part) {
+            if ($part['technology']?->key === $technology && ($folder === '' || $part['folder'] === $folder || str_starts_with($part['folder'], "{$folder}/"))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The folder of a drawn box whose last name is the given one, or null.
+     *
+     * @param  array<string, string>  $mainOf  folder => container id
+     */
+    private function folderNamed(array $mainOf, string $name): ?string
+    {
+        foreach (array_keys($mainOf) as $folder) {
+            if ($folder !== '' && basename((string) $folder) === $name) {
+                return (string) $folder;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -465,7 +627,7 @@ final class ArchitectureDiagramBuilder
      */
     private function drawnTargets(array $facts): array
     {
-        $counts = ['service' => 0, 'tool' => 0];
+        $counts = ['service' => 0, 'server' => 0, 'tool' => 0];
         $drawn = [];
 
         foreach ($facts['targets'] as $target => $info) {
@@ -671,12 +833,13 @@ final class ArchitectureDiagramBuilder
      * @param  array<string, mixed>  $facts  SystemFacts
      * @return array{type: DiagramType, key: string, mermaid: string, meta: array<string, mixed>}|null
      */
-    private function contextView(Repository $repository, TechnologyReport $report, array $facts): ?array
+    private function contextView(Repository $repository, TechnologyReport $report, array $facts, array $plan): ?array
     {
         $projects = $this->drawnProjects($report);
         $hasPeople = collect($projects)->contains(fn (DetectedProject $project): bool => $project->first(TechnologyRole::Backend) !== null
             || $project->first(TechnologyRole::Fullstack) !== null
-            || $project->first(TechnologyRole::Ui) !== null);
+            || $project->first(TechnologyRole::Ui) !== null)
+            || collect($plan['parts'])->contains(fn (array $part): bool => $part['people']);
         $outside = [];
 
         foreach ($report->all() as $technology) {
@@ -695,7 +858,11 @@ final class ArchitectureDiagramBuilder
                     'name' => $info['name'],
                     'icon' => $type === 'tool' ? null : ($key === 'github' ? 'logos:github-icon' : (TechnologyCatalog::TECHNOLOGIES[$key][2] ?? null)),
                     'tool' => $type === 'tool',
-                    'verb' => $type === 'tool' ? 'Runs' : 'Calls',
+                    'verb' => match ($type) {
+                        'tool' => 'Runs',
+                        'server' => 'Connects to',
+                        default => 'Calls',
+                    },
                 ];
             }
         }
@@ -705,7 +872,8 @@ final class ArchitectureDiagramBuilder
         }
 
         $chart = new Flowchart('LR');
-        $chart->node('system', MermaidText::label($repository->name, array_values(array_filter([$repository->description])), detailLength: 220), 'system');
+        // GitHub's description or the overview's first sentence, never a README row of links (SystemDescription).
+        $chart->node('system', MermaidText::label($repository->name, array_values(array_filter([$this->description->for($repository)])), detailLength: SystemDescription::MAX_LENGTH), 'system');
 
         if ($hasPeople) {
             $chart->node('user', MermaidText::label('User', ['Uses the application']), 'person', 'person');
@@ -722,6 +890,8 @@ final class ArchitectureDiagramBuilder
 
         return $this->diagram(DiagramType::Context, $chart, [
             'title' => 'Context',
+            // What only build, packaging and release files use: one line under the diagram, never a box.
+            'build_tools' => array_values(array_column(array_slice($facts['build_targets'] ?? [], 0, self::MAX_BUILD_TOOLS), 'name')),
             // The external systems drawn, so the reading of the diagram may name them (the page does not list them).
             'externals' => array_map(fn (array $thing): array => ['name' => $thing['name'], 'icon' => $thing['icon']], array_values($outside)),
             'caption' => $outside === []
@@ -882,10 +1052,13 @@ final class ArchitectureDiagramBuilder
 
     /**
      * Where the technologies were found, as a list: "composer.json, package.json, and .env.example".
+     *
+     * @param  list<string>  $manifests  the files that prove the parts drawn
      */
-    private function sourcesSentence(TechnologyReport $report): string
+    private function sourcesSentence(TechnologyReport $report, array $manifests = []): string
     {
-        $sources = array_values(array_unique(array_map(fn (Technology $technology): string => basename($technology->source), $report->all())));
+        // The manifests of the parts drawn first (Cargo.toml, pubspec.yaml, ...), then those of the technologies.
+        $sources = array_values(array_unique(array_map(basename(...), [...$manifests, ...array_map(fn (Technology $technology): string => $technology->source, $report->all())])));
 
         if (count($sources) <= 1) {
             return $sources[0] ?? 'the project files';
@@ -1126,13 +1299,19 @@ final class ArchitectureDiagramBuilder
     }
 
     /**
-     * The saved shape of one diagram.
+     * The saved shape of one diagram, or null when the diagram says nothing (fewer than two boxes, or no
+     * arrow between them, see Flowchart::saysSomething()): such a diagram is not saved and not shown, and
+     * its section on the page says so in one sentence.
      *
      * @param  array<string, mixed>  $meta
-     * @return array{type: DiagramType, key: string, mermaid: string, meta: array<string, mixed>}
+     * @return array{type: DiagramType, key: string, mermaid: string, meta: array<string, mixed>}|null
      */
-    private function diagram(DiagramType $type, Flowchart $chart, array $meta): array
+    private function diagram(DiagramType $type, Flowchart $chart, array $meta): ?array
     {
+        if (! $chart->saysSomething()) {
+            return null;
+        }
+
         return ['type' => $type, 'key' => '', 'mermaid' => $chart->toMermaid(), 'meta' => $meta];
     }
 }

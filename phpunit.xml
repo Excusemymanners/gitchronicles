@@ -40,5 +40,6 @@
         <env name="MEDIA_CAPTURE" value="false" force="true"/>
         <env name="MEDIA_LANGUAGES" value="en,ro" force="true"/>
         <env name="CONSULTING_AUTO_RUN" value="false" force="true"/>
+        <env name="DIAGRAMS_GITHUB_DESCRIPTION" value="false" force="true"/>
     </php>
 </phpunit>
