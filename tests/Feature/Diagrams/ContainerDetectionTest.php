@@ -80,6 +80,20 @@ class ContainerDetectionTest extends TestCase
         $this->assertStringNotContainsString('svc_vote', $containers);
     }
 
+    public function test_a_compose_environment_with_nested_values_and_empty_keys_does_not_break_the_detection(): void
+    {
+        $repository = Repository::factory()->ready()->create(['name' => 'nested-env']);
+        $this->cloneFiles($repository, [
+            'docker-compose.yml' => "services:\n  api:\n    build: ./api\n    environment:\n      REDIS_HOST: redis\n      FEATURES:\n        - a\n        - b\n      LIMITS:\n        cpu: 2\n      DEBUG: true\n      PORT: 8080\n      EMPTY:\n  redis:\n    image: redis:alpine\n",
+            'api/package.json' => '{"name":"api","scripts":{"start":"node server.js"}}',
+            'api/server.js' => "require('http').createServer().listen(8080);\n",
+        ]);
+
+        $containers = $this->build($repository)['container']['mermaid'];
+
+        $this->assertStringContainsString('store_redis', $containers);
+    }
+
     public function test_every_go_main_package_is_a_program(): void
     {
         $repository = Repository::factory()->ready()->create(['name' => 'wtf']);

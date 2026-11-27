@@ -484,11 +484,19 @@ final class ContainerDetector
             return [];
         }
 
-        return array_values(array_map(
-            fn (mixed $value, int|string $key): string => is_int($key) ? Str::after((string) $value, '=') : (string) $value,
-            $environment,
-            array_keys($environment),
-        ));
+        $values = [];
+
+        // Only plain values can name a host or a URL; nested lists or maps (and empty values) are skipped.
+        foreach ($environment as $key => $value) {
+            if (! is_scalar($value)) {
+                continue;
+            }
+
+            $text = is_bool($value) ? ($value ? 'true' : 'false') : (string) $value;
+            $values[] = is_int($key) ? Str::after($text, '=') : $text;
+        }
+
+        return $values;
     }
 
     /**
