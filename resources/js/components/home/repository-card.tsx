@@ -174,7 +174,7 @@ function ChapterLink({ href, icon, label, count, countText }: ChapterLinkProps) 
         <li>
             <Link
                 href={href}
-                className={`pressable relative z-10 inline-flex items-center gap-1.5 rounded-md bg-surface-2 px-2 py-1 text-[0.8125rem] font-medium text-ink-muted hover:bg-accent-soft hover:text-accent ${focusRing}`}
+                className={`pressable relative z-10 inline-flex items-center gap-1.5 rounded-md bg-surface-2 px-2 py-1 pointer-coarse:py-3 text-[0.8125rem] font-medium text-ink-muted hover:bg-accent-soft hover:text-accent ${focusRing}`}
             >
                 {icon}
                 {label}

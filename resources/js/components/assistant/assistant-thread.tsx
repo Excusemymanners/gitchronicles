@@ -192,7 +192,7 @@ function AssistantAnswer({ reply, followUps, onAsk }: { reply: AssistantReply; f
 
                 {notCited.length > 0 && (
                     <details className="text-sm">
-                        <summary className={`cursor-pointer rounded-sm text-[0.8125rem] font-medium text-ink-subtle select-none hover:text-ink ${focusRing}`}>
+                        <summary className={`cursor-pointer pointer-coarse:py-3 rounded-sm text-[0.8125rem] font-medium text-ink-subtle select-none hover:text-ink ${focusRing}`}>
                             {cited.length > 0 ? t('assistant.thread.otherFragments') : t('assistant.thread.fragmentsConsulted')} ({notCited.length})
                         </summary>
                         <div className="mt-2">
@@ -209,7 +209,7 @@ function AssistantAnswer({ reply, followUps, onAsk }: { reply: AssistantReply; f
 
                 {reply.usage && (
                     <details className="text-[0.8125rem] text-ink-subtle">
-                        <summary className={`cursor-pointer rounded-sm select-none hover:text-ink ${focusRing}`}>{t('assistant.thread.usageDetails')}</summary>
+                        <summary className={`cursor-pointer pointer-coarse:py-3 rounded-sm select-none hover:text-ink ${focusRing}`}>{t('assistant.thread.usageDetails')}</summary>
                         <p className="mt-1">
                             {t('assistant.thread.usageLine', { input: reply.usage.input_tokens, output: reply.usage.output_tokens, model: reply.usage.model })}
                         </p>

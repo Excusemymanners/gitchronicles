@@ -118,7 +118,7 @@ function HeadingList({ headings, activeId }: { headings: PageHeading[]; activeId
                         <a
                             href={`#${heading.id}`}
                             aria-current={isActive ? 'location' : undefined}
-                            className={`-ml-0.5 block border-l-2 py-1 text-[0.8125rem] leading-5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                            className={`-ml-0.5 block border-l-2 py-1 pointer-coarse:py-3 text-[0.8125rem] leading-5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                                 heading.level === 3 ? 'pl-6' : 'pl-3'
                             } ${isActive ? 'border-accent text-accent hover:text-accent' : 'border-transparent text-ink-muted'}`}
                         >
@@ -155,7 +155,7 @@ export default function OnThisPage({ headings, activeId }: { headings: PageHeadi
 
     return (
         <details className="mb-6 rounded-lg border border-line bg-surface px-4 py-3">
-            <summary className="cursor-pointer text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            <summary className="cursor-pointer pointer-coarse:py-3 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                 {t('docs.onThisPage')}
             </summary>
             <nav aria-label={t('docs.onThisPage')} className="mt-3">

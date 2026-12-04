@@ -74,7 +74,7 @@ export default function AskBox({ repository, starters }: Props) {
                         <li key={starter} className="min-w-0 max-w-full">
                             <Link
                                 href={askUrl(repository.id, starter)}
-                                className="pressable block max-w-full truncate rounded-full border border-line bg-surface px-3 py-1.5 text-small text-ink-muted hover:border-line-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                                className="pressable block max-w-full truncate rounded-full border border-line bg-surface px-3 py-1.5 pointer-coarse:py-3 text-small text-ink-muted hover:border-line-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                             >
                                 {starter}
                             </Link>

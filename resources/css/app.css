@@ -508,3 +508,42 @@
     background-position: center top;
     mask-image: radial-gradient(ellipse 65% 75% at 50% 0%, black 25%, transparent 75%);
 }
+
+/*
+ * Phone rules (touch screens). Two things the browser would otherwise get wrong:
+ * 1. A text field under 16 px makes iOS zoom the page when it gets the focus, so on a narrow screen every field is 16 px.
+ * 2. A finger needs about 44 px: buttons grow to that height without changing how they look (a button that must stay
+ *    small, for example one inside a sentence, opts out with the `tap-auto` class). Links are sized where they are used.
+ * `:where()` keeps the specificity at zero, so a class on one element can still override these.
+ */
+@media (max-width: 639px) {
+    :where(input:not([type='checkbox'], [type='radio']), select, textarea) {
+        font-size: 1rem;
+    }
+}
+
+@media (pointer: coarse) {
+    :where(button:not(.tap-auto), [role='tab'], [role='button']) {
+        min-height: 2.75rem;
+    }
+
+    :where(button:not(.tap-auto):not(:has(*:not(svg))):empty, button:not(.tap-auto):has(> svg:only-child)) {
+        min-width: 2.75rem;
+    }
+}
+
+/*
+ * tap-area: makes a small link or chip easy to hit with a finger without moving anything: on a touch screen an
+ * invisible layer around the element grows its touch area to about 44 px. Put it on elements that are small on purpose.
+ */
+@utility tap-area {
+    position: relative;
+
+    @media (pointer: coarse) {
+        &::after {
+            content: '';
+            position: absolute;
+            inset: -0.75rem -0.25rem;
+        }
+    }
+}

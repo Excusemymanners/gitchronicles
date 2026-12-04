@@ -6,7 +6,7 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'className' | 'size'> &
 };
 
 const sizeClasses: Record<NonNullable<Props['size']>, string> = {
-    md: 'h-9 px-3 text-sm',
+    md: 'h-9 pointer-coarse:h-11 px-3 text-sm',
     lg: 'h-11 px-3.5 text-base',
 };
 

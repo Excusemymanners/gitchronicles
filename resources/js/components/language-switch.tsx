@@ -82,7 +82,7 @@ export default function LanguageSwitch() {
                 aria-controls={listId}
                 aria-label={t('language.button', { language: locales[locale] ?? locale })}
                 title={t('language.change')}
-                className={`pressable inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-sm font-medium text-ink-muted hover:bg-surface-2 hover:text-ink aria-expanded:bg-surface-2 aria-expanded:text-ink ${focusRing}`}
+                className={`pressable inline-flex h-9 max-sm:h-11 max-sm:min-w-11 max-sm:justify-center shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-sm font-medium text-ink-muted hover:bg-surface-2 hover:text-ink aria-expanded:bg-surface-2 aria-expanded:text-ink ${focusRing}`}
             >
                 <GlobeIcon />
                 {/* Pe telefon antetul e îngust: rămâne doar globul (numele limbii e în aria-label și în listă). */}

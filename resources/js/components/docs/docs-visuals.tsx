@@ -327,7 +327,7 @@ export function ProjectDescription({ visuals, collapsed }: { visuals: DocumentVi
 
     return (
         <details className="mt-12 rounded-lg border border-line bg-surface px-4 py-3">
-            <summary className={`cursor-pointer rounded-sm font-medium text-ink ${focusRing}`}>{t('docs.visuals.readDescription')}</summary>
+            <summary className={`cursor-pointer pointer-coarse:py-3 rounded-sm font-medium text-ink ${focusRing}`}>{t('docs.visuals.readDescription')}</summary>
             <p className="mt-2 text-[0.8125rem] text-ink-subtle">{caption}</p>
             {sections}
             {description.total > description.sections.length && (

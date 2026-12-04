@@ -18,7 +18,7 @@ const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 /** Lățimea și marginile laterale ale conținutului; antetul, paginile și subsolul se aliniază pe ea. */
 export const pageContainer = 'mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8';
 
-const navLinkClasses = `rounded-md px-2 py-1.5 font-medium whitespace-nowrap text-ink-muted hover:text-ink aria-[current=page]:text-ink sm:px-2.5 ${focusRing}`;
+const navLinkClasses = `rounded-md px-2 py-1.5 max-sm:py-3 font-medium whitespace-nowrap text-ink-muted hover:text-ink aria-[current=page]:text-ink sm:px-2.5 ${focusRing}`;
 
 /**
  * Rama paginilor din afara unui repository (prima pagină, autentificare, cont nou): antetul cu navigarea

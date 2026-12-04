@@ -51,7 +51,7 @@ export default function HeroVideo({ repository, media }: Props) {
             <VideoPlayer video={video} repository={repository} />
 
             <figcaption className="flex flex-wrap items-center justify-between gap-2 text-[0.8125rem] text-ink-muted">
-                <Link href={`/repositories/${repository.id}/media`} className={`rounded-sm hover:text-ink hover:underline ${focusRing}`}>
+                <Link href={`/repositories/${repository.id}/media`} className={`tap-area rounded-sm hover:text-ink hover:underline ${focusRing}`}>
                     {t('overview.showcase.videoScenes')}
                 </Link>
 

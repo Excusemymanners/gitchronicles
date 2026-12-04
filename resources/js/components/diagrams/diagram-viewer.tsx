@@ -312,7 +312,7 @@ export default function DiagramViewer({ svg, code, title, modules, docsBase, onF
                 style={grownHeight === undefined ? undefined : { height: grownHeight }}
                 className={`relative overflow-hidden bg-canvas select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${
                     isFullScreen ? 'min-h-0 flex-1' : growsWithDrawing ? '' : 'h-[min(78dvh,44rem)]'
-                } ${pan.isDragging ? 'cursor-grabbing' : 'cursor-grab'} touch-pan-y`}
+                } ${pan.isDragging ? 'cursor-grabbing' : 'cursor-grab'} ${isFullScreen ? 'touch-none' : 'touch-pan-y'}`}
             >
                 <div className="motion-safe:animate-fade-in">
                     <div

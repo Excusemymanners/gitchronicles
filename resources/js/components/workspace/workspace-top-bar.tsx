@@ -26,7 +26,7 @@ type Props = {
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
-const iconButtonClasses = `pressable inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-2 hover:text-ink ${focusRing}`;
+const iconButtonClasses = `pressable inline-flex size-9 max-sm:size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-2 hover:text-ink ${focusRing}`;
 
 /**
  * The top bar of a repository (56 px): the logo (back to all repositories), owner/name and the status only while

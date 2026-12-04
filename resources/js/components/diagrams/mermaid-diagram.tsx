@@ -118,7 +118,7 @@ export default function MermaidDiagram({ code, title, compact = false, modules =
                 <p>{t('diagrams.mermaid.failed')}</p>
                 {!compact && (
                     <details className="mt-3">
-                        <summary className="cursor-pointer font-medium">{t('diagrams.mermaid.code')}</summary>
+                        <summary className="cursor-pointer pointer-coarse:py-3 font-medium">{t('diagrams.mermaid.code')}</summary>
                         <pre className="mt-2 max-h-80 overflow-auto rounded-md border border-line bg-canvas p-3 font-mono text-xs text-ink">
                             {code}
                         </pre>

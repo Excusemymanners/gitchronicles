@@ -19,7 +19,7 @@ export default function ThemeToggle() {
             onClick={() => withViewTransition(() => setTheme(nextTheme))}
             aria-label={label}
             title={label}
-            className="pressable inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="pressable inline-flex size-9 max-sm:size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
             {nextTheme === 'light' ? <SunIcon /> : <MoonIcon />}
         </button>

@@ -44,7 +44,7 @@ export default function CommitRow({ repository, commit, runs }: Props) {
                     target="_blank"
                     rel="noopener noreferrer"
                     title={commit.sha}
-                    className="rounded-sm text-accent hover:text-accent-hover hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    className="tap-area rounded-sm text-accent hover:text-accent-hover hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                     <code className="rounded-sm bg-surface-2 px-1 py-0.5 font-mono">{shortSha(commit.sha)}</code>
                     <span className="sr-only"> {t('timeline.commit.link')}</span>

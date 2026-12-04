@@ -13,7 +13,7 @@ type Props = {
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
-const actionClasses = `pressable inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-surface px-2.5 py-1 text-[0.8125rem] font-medium whitespace-nowrap text-ink ring-1 ring-line-strong ring-inset hover:bg-surface-2 ${focusRing}`;
+const actionClasses = `pressable inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-surface px-2.5 py-1 pointer-coarse:py-3 text-[0.8125rem] font-medium whitespace-nowrap text-ink ring-1 ring-line-strong ring-inset hover:bg-surface-2 ${focusRing}`;
 
 /**
  * "Take it with you": the files GitChronicle made for the repository, in one compact row — the README (copy it or

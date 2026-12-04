@@ -29,7 +29,7 @@ export default function DownloadLink({ href, label, sizeBytes = null, variant = 
         <a
             href={href}
             download
-            className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-semibold shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${variants[variant]}`}
+            className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 pointer-coarse:py-3 text-sm font-semibold shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${variants[variant]}`}
         >
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="size-4">
                 <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />

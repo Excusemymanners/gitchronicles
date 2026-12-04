@@ -110,7 +110,7 @@ export default function TimeTravelBar({ commits, selected }: Props) {
                                 id={selectId}
                                 value={selectedCommit.sha}
                                 onChange={(event) => travelTo(commits.findIndex((commit) => commit.sha === event.target.value))}
-                                className="mt-1 block w-full rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm text-ink focus:outline-2 focus:-outline-offset-1 focus:outline-accent"
+                                className="mt-1 block w-full rounded-md border border-line-strong bg-surface px-2 py-1.5 pointer-coarse:py-2.5 text-sm text-ink focus:outline-2 focus:-outline-offset-1 focus:outline-accent"
                             >
                                 {/* Newest first, like a history. */}
                                 {[...commits].reverse().map((commit) => (

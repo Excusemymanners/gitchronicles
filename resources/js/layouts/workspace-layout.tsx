@@ -192,9 +192,10 @@ function WorkspaceFrame({ children }: Props) {
                 <MiniPlayer />
 
                 {/* Below 1280 px the button sits in its own bar under the page, so it never covers the text being read;
-                    from 1280 px the bar disappears (contents) and the button floats in the corner. */}
+                    from 1280 px the bar disappears (contents) and the button floats in the corner. On a phone, while the
+                    mini player takes the bottom of the screen, this bar steps aside: "Ask" is also one of the tabs. */}
                 {canUsePanel && !isHeroAskVisible && (
-                    <div className="flex shrink-0 justify-end border-t border-line bg-canvas px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] xl:contents">
+                    <div className="flex shrink-0 justify-end border-t border-line bg-canvas px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] max-md:[section[data-mini-player]~&]:hidden xl:contents">
                         {!isPanelOpen && <AskButton buttonRef={askButtonRef} onClick={() => setAskOpen(true)} />}
                     </div>
                 )}

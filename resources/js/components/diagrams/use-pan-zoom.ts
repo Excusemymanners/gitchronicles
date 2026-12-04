@@ -38,6 +38,9 @@ export function usePanZoom(canvasRef: RefObject<HTMLElement | null>, contentSize
     /** True when the last pointer gesture was a drag, so the click that ends it must not open a link. */
     const justDragged = useRef(false);
     const hasFitted = useRef(false);
+    /** The fingers now on the canvas (pointer id → position): two of them make a pinch that zooms. */
+    const touches = useRef(new Map<number, { x: number; y: number }>());
+    const pinchDistance = useRef<number | null>(null);
 
     const apply = useCallback((next: PanZoom, withTransition: boolean) => {
         viewRef.current = next;
@@ -173,6 +176,11 @@ export function usePanZoom(canvasRef: RefObject<HTMLElement | null>, contentSize
             return;
         }
 
+        if (event.pointerType === 'touch') {
+            touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+            pinchDistance.current = null;
+        }
+
         drag.current = {
             pointerId: event.pointerId,
             startX: event.clientX,
@@ -184,7 +192,35 @@ export function usePanZoom(canvasRef: RefObject<HTMLElement | null>, contentSize
         justDragged.current = false;
     };
 
+    /** Two fingers: the drawing grows or shrinks with the distance between them, around the point between them. */
+    const pinch = (event: PointerEvent<HTMLElement>) => {
+        const fingers = touches.current;
+
+        drag.current = null;
+        setIsDragging(false);
+        fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+        const [first, second] = [...fingers.values()];
+        const distance = Math.hypot(first.x - second.x, first.y - second.y);
+        const previous = pinchDistance.current;
+
+        pinchDistance.current = distance;
+
+        if (previous === null || previous === 0) {
+            return;
+        }
+
+        const box = event.currentTarget.getBoundingClientRect();
+        zoomBy(distance / previous, false, (first.x + second.x) / 2 - box.left, (first.y + second.y) / 2 - box.top);
+    };
+
     const onPointerMove = (event: PointerEvent<HTMLElement>) => {
+        if (touches.current.size === 2 && touches.current.has(event.pointerId)) {
+            pinch(event);
+
+            return;
+        }
+
         const state = drag.current;
 
         if (!state || state.pointerId !== event.pointerId) {
@@ -209,6 +245,9 @@ export function usePanZoom(canvasRef: RefObject<HTMLElement | null>, contentSize
     };
 
     const endDrag = (event: PointerEvent<HTMLElement>) => {
+        touches.current.delete(event.pointerId);
+        pinchDistance.current = null;
+
         const state = drag.current;
 
         if (!state || state.pointerId !== event.pointerId) {

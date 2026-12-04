@@ -187,7 +187,7 @@ function NeighbourList({ title, rows: list }: { title: string; rows: Row[] }) {
                                 <Link
                                     href={row.neighbour.href}
                                     prefetch
-                                    className={`rounded-sm font-mono break-all text-accent hover:underline ${focusRing}`}
+                                    className={`tap-area rounded-sm font-mono break-all text-accent hover:underline ${focusRing}`}
                                 >
                                     {row.neighbour.path}
                                 </Link>

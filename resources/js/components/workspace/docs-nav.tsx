@@ -16,7 +16,7 @@ const FILTER_ABOVE_MODULE_COUNT = 12;
 
 const focusRing = 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent';
 
-const itemClasses = `flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm motion-safe:transition-colors ${focusRing}`;
+const itemClasses = `flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 pointer-coarse:py-3.5 text-left text-sm motion-safe:transition-colors ${focusRing}`;
 
 const idleItemClasses = 'text-ink-muted hover:bg-surface-2 hover:text-ink';
 

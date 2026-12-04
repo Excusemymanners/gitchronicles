@@ -32,10 +32,10 @@ export function AskButton({ onClick, buttonRef }: ButtonProps) {
             onClick={onClick}
             aria-label={t('workspace.askPanel.open')}
             aria-keyshortcuts="Control+I Meta+I"
-            className={`pressable inline-flex xl:absolute xl:right-4 xl:bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 cursor-pointer items-center gap-2 rounded-full bg-accent-strong p-3.5 text-on-accent shadow-float hover:bg-accent-strong-hover md:py-2.5 md:pr-3 md:pl-4 ${focusRing}`}
+            className={`pressable inline-flex xl:absolute xl:right-4 xl:bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 cursor-pointer items-center gap-2 rounded-full bg-accent-strong px-4 py-3 text-on-accent shadow-float hover:bg-accent-strong-hover md:py-2.5 md:pr-3 md:pl-4 ${focusRing}`}
         >
             <AskIcon className="size-5" />
-            <span className="text-sm font-semibold max-md:sr-only">{t('workspace.askPanel.button')}</span>
+            <span className="text-sm font-semibold">{t('workspace.askPanel.button')}</span>
             <kbd aria-hidden="true" className="rounded-sm bg-on-accent/15 px-1.5 py-0.5 font-sans text-[0.6875rem] font-medium max-md:hidden">
                 {shortcutLabel('I')}
             </kbd>

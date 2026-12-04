@@ -206,7 +206,7 @@ function GenerationDetails({ document }: { document: DocumentPage }) {
 
     return (
         <details className="mt-2 text-[0.8125rem] text-ink-subtle">
-            <summary className={`w-fit cursor-pointer rounded-sm hover:text-ink ${focusRing}`}>{t('docs.details.title')}</summary>
+            <summary className={`w-fit cursor-pointer pointer-coarse:py-3 rounded-sm hover:text-ink ${focusRing}`}>{t('docs.details.title')}</summary>
             <dl className="mt-2 grid max-w-md grid-cols-[auto_1fr] gap-x-6 gap-y-1">
                 {rows.map((row) => (
                     <div key={row.label} className="col-span-2 grid grid-cols-subgrid">

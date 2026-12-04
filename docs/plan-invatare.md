@@ -781,3 +781,8 @@ Apoi deschid http://127.0.0.1:8000.
   - Cererile sunt Issues într-un depozit GitHub privat: nu am nevoie de bază de date sau de parolă de mail pe Vercel, iar GitHub îl anunță singur pe proprietar. Funcția Vercel e Node simplu, fără dependențe, testată cu un GitHub fals.
   - Vercel nu are planificator, deci calculatorul meu își verifică singur revendicările: un comentariu cu token la preluare, heartbeat cel mult o dată pe oră, iar o revendicare fără semn de viață de 6 ore se ia înapoi la pornire.
   - Limitele Hobby (100 MB la încărcarea fișierelor statice prin CLI, 100 GB transfer pe lună) decid exportul: fiecare fișier rămâne sub 95 MB, iar un video mai mare primește o codare web mai mică; exportul e incremental pe depozit, ca deploy-ul să urce doar ce s-a schimbat.
+
+### Jurnal, 2026-12-04: adaptare pentru telefon
+
+- Interfața avea deja bara de jos, meniul „More” și sertarul documentației; am corectat doar ce rămânea greșit pe telefon: butoane și legături de ~44 px (variantele `pointer-coarse`, utilitarul `tap-area`), câmpuri de 16 px (altfel iOS mărește pagina), bara „Ask” care cedează locul mini-playerului și zoom cu două degete în diagrame.
+- Proba: `scripts/mobile-check.py` deschide fiecare pagină la 390 px (și 360/768) și verifică lipsa derulării laterale și a navigării; are opțiunea `--static` pentru copia Vercel.

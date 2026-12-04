@@ -88,8 +88,9 @@ function MiniBar() {
 
     return (
         <section
+            data-mini-player=""
             aria-label={t('media.mini.region')}
-            className="shrink-0 border-t border-line bg-canvas px-3 py-2 md:fixed md:bottom-4 md:left-4 md:z-20 md:w-45 md:rounded-2xl md:border md:bg-surface md:p-2 md:shadow-float"
+            className="shrink-0 border-t border-line bg-canvas px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:fixed md:bottom-4 md:left-4 md:z-20 md:w-45 md:rounded-2xl md:border md:bg-surface md:p-2 md:shadow-float"
         >
             <div className="flex items-center gap-2 md:flex-col md:items-stretch md:gap-2">
                 {/* The video itself docks over this well (see video-player.tsx). */}

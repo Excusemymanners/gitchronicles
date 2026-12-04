@@ -92,7 +92,7 @@ function SectionHeading({ level, id, className, children }: { level: 'h2' | 'h3'
                 <a
                     href={`#${id}`}
                     aria-label={translate('docs.sectionLink', { title: childrenText(children) })}
-                    className={`ml-2 inline-block rounded-sm align-middle text-ink-subtle opacity-0 group-hover:opacity-100 hover:text-accent focus-visible:opacity-100 ${focusRing}`}
+                    className={`ml-2 inline-block pointer-coarse:hidden rounded-sm align-middle text-ink-subtle opacity-0 group-hover:opacity-100 hover:text-accent focus-visible:opacity-100 ${focusRing}`}
                 >
                     <LinkIcon className="size-4" />
                 </a>
