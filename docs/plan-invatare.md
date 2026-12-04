@@ -537,7 +537,7 @@ Planul complet al licenței e în [licenta.md](licenta.md). Acesta e drumul pas 
 
 ## Faza 10 — Experimente, deploy, lucrarea
 - Compar actualizarea incrementală cu reindexarea completă pe 3–5 proiecte open-source.
-- Fac deploy pe un VPS cu k3s.
+- Fac deploy pe un VPS cu k3s. (2026-12-04: copia publică merge deja pe Vercel, gratuit; k3s rămâne pentru lucrare.)
 - Parcurg lista de întărire de la Faza 4 (secțiunea „Lista de întărire la deploy”) înainte de a deschide aplicația spre internet.
 - Scriu lucrarea, pornind de la notițele din fiecare fază.
 
@@ -781,6 +781,14 @@ Apoi deschid http://127.0.0.1:8000.
   - Cererile sunt Issues într-un depozit GitHub privat: nu am nevoie de bază de date sau de parolă de mail pe Vercel, iar GitHub îl anunță singur pe proprietar. Funcția Vercel e Node simplu, fără dependențe, testată cu un GitHub fals.
   - Vercel nu are planificator, deci calculatorul meu își verifică singur revendicările: un comentariu cu token la preluare, heartbeat cel mult o dată pe oră, iar o revendicare fără semn de viață de 6 ore se ia înapoi la pornire.
   - Limitele Hobby (100 MB la încărcarea fișierelor statice prin CLI, 100 GB transfer pe lună) decid exportul: fiecare fișier rămâne sub 95 MB, iar un video mai mare primește o codare web mai mică; exportul e incremental pe depozit, ca deploy-ul să urce doar ce s-a schimbat.
+
+### Jurnal, 2026-12-04: cereri fără niciun token, worker pornit la login
+
+- Site-ul public e pe Vercel (https://gitchronicle-puce.vercel.app). Pasul cu tokenul GitHub pus în setările Vercel era o piedică, așa că varianta implicită (`STATIC_REQUESTS_VIA=issue`) nu mai folosește niciun secret: formularul verifică linkul și deschide un issue precompletat în depozitul public al proiectului (șablonul `.github/ISSUE_TEMPLATE/request.yml`). Prețul: solicitantul are nevoie de cont GitHub. Câștigul: GitHub trimite singur e-mailurile (mie la issue nou, solicitantului la comentariul cu linkul), deci nu am nevoie nici de parolă de Gmail.
+- Calculatorul citește issue-urile cu tokenul GitHub CLI (`gh auth token`) și publică cu login-ul CLI-ului Vercel; tokenul nu iese din calculator și nu ajunge în `.env`. Limitele pe zi le aplică worker-ul, pentru că formularul GitHub nu le poate aplica.
+- O cerere pentru un depozit deja publicat verifică întâi commit-ul de pe GitHub (`git ls-remote`): dacă e mai nou, rulează actualizarea incrementală, apoi publică, ca pagina publică să fie a ultimului commit.
+- `scripts/worker.sh`, pornit la login de un serviciu systemd al utilizatorului, ține cozile și planificatorul; cât rulează `composer run dev` sau demo-ul se oprește singur, ca munca să nu se facă de două ori.
+- Un test vechi întreba GitHub-ul real (pagina „front door” pentru `/owner/name`) și a picat când a căzut DNS-ul; acum folosește un GitHub fals.
 
 ### Jurnal, 2026-12-04: adaptare pentru telefon
 
