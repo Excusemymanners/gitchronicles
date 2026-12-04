@@ -98,7 +98,7 @@ class PublicStatus extends Command
         $issues = app(GitHubIssues::class);
 
         if (! $issues->isConfigured()) {
-            throw new SyncFailed('GITHUB_REQUESTS_REPO and GITHUB_REQUESTS_TOKEN must be set in .env.');
+            throw new SyncFailed(GitHubIssues::NOT_CONFIGURED);
         }
 
         return array_map(fn (array $issue): array => ['full_name' => (string) $issue['title'], 'created_at' => (string) $issue['created_at']], $issues->inState('received'));

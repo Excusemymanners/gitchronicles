@@ -9,6 +9,30 @@ Serverul public pe Oracle (docs/gazduire-oracle.md) rămâne o a doua variantă;
 
 Durată: aproximativ 30 de minute, o singură dată (A–E), apoi prima publicare (F).
 
+## 0. Varianta fără niciun token (implicită, `STATIC_REQUESTS_VIA=issue`)
+
+Dacă nu vrei tokenuri, sari peste A, B și D. Așa e configurat acum:
+
+- **Formularul** de pe site verifică linkul și deschide pe GitHub un issue **precompletat** în depozitul public al proiectului (`GITHUB_REQUESTS_REPO`), după șablonul `.github/ISSUE_TEMPLATE/request.yml`. Solicitantul apasă „Submit new issue” cu contul lui GitHub (gratuit). E nevoie de cont GitHub, dar nu de e-mail și nu de niciun secret pe Vercel.
+- **Tu** primești e-mail de la GitHub pentru fiecare issue nou (ești proprietarul depozitului).
+- **Calculatorul tău** citește issue-urile cu `gh` (GitHub CLI, deja logat: `gh auth status`), deci `GITHUB_REQUESTS_TOKEN` poate rămâne gol. Dacă depozitul cerut există deja și GitHub are commit-uri noi, întâi face **update-ul incremental**, apoi publică.
+- **Publicarea** pe Vercel merge cu login-ul CLI-ului (`npx vercel login`, o dată) și cu proiectul legat în `storage/app/static-site/.vercel/project.json` (`npx vercel link`, o dată), deci nici `VERCEL_TOKEN` nu e necesar.
+- **Solicitantul** primește e-mail de la GitHub când calculatorul comentează linkul publicat pe issue-ul lui; issue-ul se închide singur.
+- **Limite**: cel mult `REQUESTS_PER_DAY` cereri pe zi și `REQUESTS_PER_EMAIL_PER_DAY` pe cont GitHub; restul așteaptă până a doua zi (primesc un comentariu).
+
+Liniile din `.env` pentru varianta asta (fără secrete):
+
+```
+GITCHRONICLE_ROLE=worker
+PUBLIC_TARGET=vercel
+GITHUB_REQUESTS_REPO=utilizator/depozit-public
+VERCEL_SITE_URL=https://adresa-ta.vercel.app
+```
+
+**Pornire automată la deschiderea calculatorului:** `bash scripts/worker-autostart.sh install` pune `scripts/worker.sh` ca serviciu systemd al utilizatorului; pornește la fiecare login și ține pornite cozile și scheduler-ul (cererile se verifică la 5 minute). Cât timp rulezi `composer run dev` sau `composer run demo`, se dă la o parte, ca munca să nu se facă de două ori. Oprire definitivă: `bash scripts/worker-autostart.sh uninstall`; stare: `... status`; jurnale: `storage/logs/worker-*.log`.
+
+Varianta cu formular fără cont GitHub (e-mailul solicitantului, funcția Vercel și tokenul) rămâne descrisă mai jos: `STATIC_REQUESTS_VIA=function` și pașii A–E.
+
 ---
 
 ## A. Depozitul privat pentru cereri

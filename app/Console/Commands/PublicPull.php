@@ -63,7 +63,7 @@ class PublicPull extends Command
     private function pullIssues(GitHubIssues $issues, IssueRequests $requests): int
     {
         if (! $issues->isConfigured()) {
-            $this->components->warn('GITHUB_REQUESTS_REPO and GITHUB_REQUESTS_TOKEN are not set: nothing to pull.');
+            $this->components->warn(GitHubIssues::NOT_CONFIGURED.' Nothing to pull.');
 
             return self::SUCCESS;
         }

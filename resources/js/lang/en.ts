@@ -115,6 +115,10 @@ const en = {
                 network: 'The request could not be sent. Check your connection and try again.',
             },
         },
+        issue: {
+            submit: 'Continue on GitHub',
+            hint: 'You send the request on GitHub, with a free GitHub account; the repository and your note are already filled in. The owner’s computer makes the documentation when it is on. When it is published, the link is commented on your request and GitHub emails you.',
+        },
         track: {
             keepLink: 'Keep this link: it is the only way back to this page. We email you when the repository is ready.',
             loading: 'Looking up your request…',

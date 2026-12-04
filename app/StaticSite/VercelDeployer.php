@@ -8,8 +8,9 @@ use RuntimeException;
 
 /**
  * Deploys the exported site to Vercel with its Build Output API: `vercel deploy --prebuilt --prod` in the Vercel
- * project folder (static_site.path), with the token and the project of this computer's .env (VERCEL_TOKEN,
- * VERCEL_ORG_ID, VERCEL_PROJECT_ID). Nothing is built on Vercel; the CLI uploads only the files Vercel does not have
+ * project folder (static_site.path). The project is VERCEL_ORG_ID + VERCEL_PROJECT_ID, or the one `npx vercel link`
+ * wrote to <path>/.vercel/project.json; the account is VERCEL_TOKEN, or the CLI's own login (`npx vercel login`) when
+ * the token is not set, so no secret has to be typed into .env. Nothing is built on Vercel; the CLI uploads only the files Vercel does not have
  * yet (it compares their hashes), so a new repository uploads its own pages and files, not the whole site.
  *
  * Before deploying it compares the site with the files of the last deploy (deployed-files.json) and tells how much
@@ -21,7 +22,7 @@ class VercelDeployer
 
     public function isConfigured(): bool
     {
-        return filled(config('gitchronicle.static_site.token')) && filled(config('gitchronicle.static_site.org_id')) && filled(config('gitchronicle.static_site.project_id'));
+        return $this->hasProjectIds() || is_file($this->root().'/.vercel/project.json');
     }
 
     /**
@@ -53,13 +54,20 @@ class VercelDeployer
     public function deploy(): string
     {
         if (! $this->isConfigured()) {
-            throw new RuntimeException('VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID must be set in .env.');
+            throw new RuntimeException('Link the Vercel project once (npx vercel link in '.$this->root().') or set VERCEL_ORG_ID and VERCEL_PROJECT_ID in .env.');
         }
 
-        $result = Process::path((string) config('gitchronicle.static_site.path'))
-            ->env(['VERCEL_ORG_ID' => (string) config('gitchronicle.static_site.org_id'), 'VERCEL_PROJECT_ID' => (string) config('gitchronicle.static_site.project_id')])
+        $command = ['npx', '--yes', 'vercel@latest', 'deploy', '--prebuilt', '--prod', '--yes'];
+        $token = (string) config('gitchronicle.static_site.token');
+
+        if ($token !== '') {
+            $command = [...$command, '--token', $token];
+        }
+
+        $result = Process::path($this->root())
+            ->env($this->hasProjectIds() ? ['VERCEL_ORG_ID' => (string) config('gitchronicle.static_site.org_id'), 'VERCEL_PROJECT_ID' => (string) config('gitchronicle.static_site.project_id')] : [])
             ->timeout(1800)
-            ->run(['npx', '--yes', 'vercel@latest', 'deploy', '--prebuilt', '--prod', '--yes', '--token', (string) config('gitchronicle.static_site.token')]);
+            ->run($command);
 
         if (! $result->successful()) {
             // The CLI never prints the token; the output says what went wrong.
@@ -102,6 +110,16 @@ class VercelDeployer
 
     private function manifestPath(): string
     {
-        return rtrim((string) config('gitchronicle.static_site.path'), '/').'/deployed-files.json';
+        return $this->root().'/deployed-files.json';
+    }
+
+    private function hasProjectIds(): bool
+    {
+        return filled(config('gitchronicle.static_site.org_id')) && filled(config('gitchronicle.static_site.project_id'));
+    }
+
+    private function root(): string
+    {
+        return rtrim((string) config('gitchronicle.static_site.path'), '/');
     }
 }

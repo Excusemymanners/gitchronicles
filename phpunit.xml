@@ -38,6 +38,7 @@
         <env name="GITCHRONICLE_ROLE" value="full" force="true"/>
         <env name="SYNC_TOKEN" value="" force="true"/>
         <env name="SYNC_SERVER_URL" value="" force="true"/>
+        <env name="GITHUB_REQUESTS_USE_GH_CLI" value="false" force="true"/>
         <env name="MAIL_OWNER_ADDRESS" value="owner@example.test" force="true"/>
         <env name="REQUESTS_PER_DAY" value="5" force="true"/>
         <env name="REQUESTS_PER_IP_PER_DAY" value="2" force="true"/>

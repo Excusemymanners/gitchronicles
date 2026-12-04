@@ -19,7 +19,13 @@ type Props = {
  * The server validates and answers in the chosen language (noValidate).
  */
 export default function RequestForm({ url }: Props) {
-    return isStaticSite() ? <StaticRequestForm url={url} /> : <ServerRequestForm url={url} />;
+    if (!isStaticSite()) {
+        return <ServerRequestForm url={url} />;
+    }
+
+    const issueForm = staticSite()?.issueForm;
+
+    return issueForm ? <IssueRequestForm url={url} issueForm={issueForm} /> : <StaticRequestForm url={url} />;
 }
 
 /** The form of the live public server: an Inertia form posted to /requests. */
@@ -236,6 +242,88 @@ function StaticRequestForm({ url }: Props) {
             )}
 
             <p className="text-small text-ink-subtle">{t("requests.form.hint")}</p>
+        </form>
+    );
+}
+
+/** A GitHub repository address, with the owner and the name it points to. */
+const GITHUB_REPOSITORY = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i;
+
+/**
+ * The form of the static site when requests are GitHub issues (STATIC_REQUESTS_VIA=issue): no email and no server.
+ * It checks the link, then opens the issue form of the requests repository with the repository, the title and the
+ * note already filled in; the visitor sends it with their GitHub account. GitHub emails the owner about the new
+ * issue, and the visitor when the owner's computer comments the published link on it.
+ */
+function IssueRequestForm({ url, issueForm }: Props & { issueForm: string }) {
+    const { t } = useI18n();
+    const [error, setError] = useState<string | undefined>();
+
+    function submit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+
+        const fields = new FormData(event.currentTarget);
+        const match = String(fields.get("url") ?? "").trim().match(GITHUB_REPOSITORY);
+
+        if (!match) {
+            setError(t("staticSite.form.errors.invalid_url"));
+
+            return;
+        }
+
+        const [, owner, name] = match;
+        const note = String(fields.get("note") ?? "").trim();
+        const query = new URLSearchParams({ title: `Request: ${owner}/${name}`, repository: `https://github.com/${owner}/${name}` });
+
+        if (note !== "") {
+            query.set("note", note);
+        }
+
+        setError(undefined);
+        window.location.assign(`${issueForm}&${query.toString()}`);
+    }
+
+    return (
+        <form onSubmit={submit} noValidate className="flex flex-col gap-4 text-left">
+            {url ? (
+                <input type="hidden" name="url" value={url} />
+            ) : (
+                <TextField
+                    label={t("requests.form.urlLabel")}
+                    name="url"
+                    id="url"
+                    type="url"
+                    inputMode="url"
+                    size="lg"
+                    placeholder={t("requests.form.urlPlaceholder")}
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    error={error}
+                />
+            )}
+
+            <div className="flex flex-col gap-1.5">
+                <label htmlFor="note" className="text-sm font-medium text-ink">
+                    {t("requests.form.noteLabel")}
+                </label>
+                <textarea
+                    id="note"
+                    name="note"
+                    rows={3}
+                    maxLength={500}
+                    placeholder={t("requests.form.notePlaceholder")}
+                    className="block w-full rounded-md border border-line-strong bg-surface px-3.5 py-2.5 text-base text-ink shadow-card placeholder:text-ink-subtle hover:border-ink-subtle focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent"
+                />
+            </div>
+
+            {url && error && <FieldError id="url-error">{error}</FieldError>}
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <PrimaryButton size="lg">{t("staticSite.issue.submit")}</PrimaryButton>
+            </div>
+
+            <p className="text-small text-ink-subtle">{t("staticSite.issue.hint")}</p>
         </form>
     );
 }

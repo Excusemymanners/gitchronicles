@@ -1,0 +1,25 @@
+name: Document a repository
+description: Ask for the documentation, diagrams, video and slides of a public GitHub repository. The owner's computer makes them and comments the link here.
+title: "Request: "
+labels: ["request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        GitChronicle reads a public GitHub repository and writes its documentation, diagrams, history, a narrated video and slides.
+        The work runs on the owner's computer, so a request may wait until it is on. When the pages are published, the link is commented here and GitHub emails you.
+  - type: input
+    id: repository
+    attributes:
+      label: Repository
+      description: The address of a public GitHub repository.
+      placeholder: https://github.com/owner/name
+    validations:
+      required: true
+  - type: textarea
+    id: note
+    attributes:
+      label: Note
+      description: Optional. Anything the owner should know (what interests you, a deadline).
+    validations:
+      required: false

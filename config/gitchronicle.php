@@ -122,9 +122,20 @@ return [
     | - token, org_id, project_id: what `vercel deploy` needs (VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID),
     |   only on the owner's computer.
     |
-    | The requests repository: requests_repo is "owner/name" of the private repository whose Issues are the
-    | requests (GITHUB_REQUESTS_REPO) and requests_token a fine-grained token limited to it, with Issues read and
-    | write (GITHUB_REQUESTS_TOKEN). lease_hours: a claim with no heartbeat comment for this long is taken back.
+    | The requests repository: requests_repo is "owner/name" of the repository whose Issues are the requests
+    | (GITHUB_REQUESTS_REPO). requests_via says how a visitor asks (STATIC_REQUESTS_VIA):
+    |
+    | - "issue" (default, no secret anywhere): the site's form opens a prefilled GitHub issue of that repository
+    |   (the template .github/ISSUE_TEMPLATE/request.yml, so the repository must be public and the visitor needs a
+    |   GitHub account). GitHub emails the owner about the new issue and the visitor about the worker's comments;
+    | - "function": the form posts to the Vercel function, which writes the issue with GITHUB_REQUESTS_TOKEN (a
+    |   fine-grained token limited to that repository, Issues read and write, in Vercel's settings).
+    |
+    | The worker reads and labels the issues with requests_token (GITHUB_REQUESTS_TOKEN) or, when it is empty, with
+    | the token of the GitHub CLI this computer is logged in with (`gh auth token`; requests_use_gh_cli).
+    | Without the Vercel token, `vercel deploy` uses the CLI's own login (`npx vercel login`) and the project linked
+    | in <path>/.vercel/project.json (`npx vercel link`). lease_hours: a claim with no heartbeat comment for this long
+    | is taken back.
     |
     */
 
@@ -137,6 +148,8 @@ return [
         'project_id' => env('VERCEL_PROJECT_ID'),
         'requests_repo' => env('GITHUB_REQUESTS_REPO'),
         'requests_token' => env('GITHUB_REQUESTS_TOKEN'),
+        'requests_use_gh_cli' => (bool) env('GITHUB_REQUESTS_USE_GH_CLI', true),
+        'requests_via' => env('STATIC_REQUESTS_VIA', 'issue'),
         'lease_hours' => (int) env('REQUEST_CLAIM_TIMEOUT_HOURS', 6),
         'github_api' => env('GITHUB_API_URL', 'https://api.github.com'),
     ],

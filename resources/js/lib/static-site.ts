@@ -11,7 +11,8 @@ import { router } from '@inertiajs/react';
  * - the interface language is chosen in the browser (localStorage), and the props that differ in that language are
  *   merged into the page before it is drawn (the export writes them next to the English page object);
  * - the components hide what needs a server (logging in, updating, regenerating) or replace it: the request form
- *   posts to the Vercel function, the assistant answers only its suggested questions (answered at export time).
+ *   opens a prefilled GitHub issue (or posts to the Vercel function), the assistant answers only its suggested
+ *   questions (answered at export time).
  */
 
 /** What the exported HTML says about the static site (resources/views/app.blade.php). */
@@ -22,6 +23,11 @@ export type StaticSiteConfig = {
     requestApi: string;
     /** The Vercel function that tells the state of a request (deploy/vercel/api/status.js). */
     statusApi: string;
+    /**
+     * The GitHub issue form of the requests repository (STATIC_REQUESTS_VIA=issue, the default): the request form
+     * opens it prefilled instead of posting to the function. Null when requests go through the function.
+     */
+    issueForm?: string | null;
 };
 
 declare global {

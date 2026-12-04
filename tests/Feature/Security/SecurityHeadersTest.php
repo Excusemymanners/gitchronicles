@@ -7,6 +7,7 @@ use App\Models\Document;
 use App\Models\Repository;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
@@ -90,6 +91,9 @@ class SecurityHeadersTest extends TestCase
 
     public function test_a_page_that_does_not_exist_has_the_headers_too(): void
     {
+        // The path looks like /owner/name/...: the front door asks GitHub, which must not be the real one in a test.
+        Http::fake(['*' => Http::response(['message' => 'Not Found'], 404)]);
+
         $this->get('/no/such/page/at/all/here')->assertNotFound()
             ->assertHeader('X-Frame-Options', 'DENY')
             ->assertHeader('Content-Security-Policy');

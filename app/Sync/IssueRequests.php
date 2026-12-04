@@ -4,7 +4,10 @@ namespace App\Sync;
 
 use App\Actions\AddRepository;
 use App\Actions\ReprocessRepository;
+use App\Actions\UpdateRepository;
+use App\Enums\ProcessingTrigger;
 use App\Enums\RepositoryStatus;
+use App\Git\RemoteHead;
 use App\Jobs\PublishStaticSite;
 use App\Models\Repository;
 use App\Models\SyncPublication;
@@ -24,7 +27,12 @@ use Throwable;
  *    A request held by this computer is looked at again (it may have finished while the computer was off); a claim
  *    with no lease or heartbeat comment for lease_hours (6) that this computer does not hold goes back to "received";
  * 2. every "received" issue is claimed (label "claimed" + the lease comment) and its repository starts through the
- *    normal pipeline, as with the live server (PullRequests); the label becomes "processing";
+ *    normal pipeline, as with the live server (PullRequests); the label becomes "processing". A repository this
+ *    computer already has is updated first when GitHub has newer commits (the incremental update), so the published
+ *    pages are those of the newest commit; otherwise it is published as it is. An issue of the form
+ *    (anyone with a GitHub account can open one) counts against the daily limits the function applies otherwise:
+ *    REQUESTS_PER_DAY for the site and REQUESTS_PER_EMAIL_PER_DAY per GitHub account; one over a limit waits, with
+ *    a comment, until the next day;
  * 3. a publication whose export or deploy failed is queued again.
  *
  * When everything is finished, PublicationCoordinator queues PublishStaticSite (export, deploy, issue, mails).
@@ -38,6 +46,7 @@ final class IssueRequests
         private readonly IssueOutcome $outcome,
         private readonly AddRepository $addRepository,
         private readonly ReprocessRepository $reprocess,
+        private readonly UpdateRepository $update,
         private readonly PublicationCoordinator $coordinator,
     ) {}
 
@@ -59,6 +68,11 @@ final class IssueRequests
 
         foreach ($this->issues->inState('received') as $issue) {
             $number = (int) $issue['number'];
+
+            if (! $this->withinLimits($issue)) {
+                continue;
+            }
+
             $token = bin2hex(random_bytes(16));
 
             $this->issues->setState($number, 'claimed');
@@ -69,6 +83,39 @@ final class IssueRequests
         }
 
         return ['claimed' => $claimed, 'released' => $released, 'retried' => $this->retryPublishing()];
+    }
+
+    /**
+     * Whether a request may be claimed today. Only the issues of the form are counted (the function already limited
+     * its own): at most per_day for the site and per_email_per_day per GitHub account, counted when claimed. One
+     * over a limit stays "received" and is told once a day why it waits.
+     *
+     * @param  array<string, mixed>  $issue
+     */
+    private function withinLimits(array $issue): bool
+    {
+        if ((GitHubIssues::readBody($issue['body'] ?? null)['form'] ?? false) !== true) {
+            return true;
+        }
+
+        $day = now()->toDateString();
+        $author = mb_strtolower((string) ($issue['user']['login'] ?? ''));
+        $siteKey = "requests:form:{$day}";
+        $authorKey = "requests:form:{$day}:{$author}";
+
+        if ((int) Cache::get($siteKey, 0) >= (int) config('gitchronicle.requests.per_day')
+            || (int) Cache::get($authorKey, 0) >= (int) config('gitchronicle.requests.per_email_per_day')) {
+            if (Cache::add("requests:form:waiting:{$day}:{$issue['number']}", true, now()->addDays(2))) {
+                $this->issues->comment((int) $issue['number'], "Today's limit of requests is reached: this one waits until tomorrow, nothing else to do.");
+            }
+
+            return false;
+        }
+
+        Cache::put($siteKey, (int) Cache::get($siteKey, 0) + 1, now()->addDays(2));
+        Cache::put($authorKey, (int) Cache::get($authorKey, 0) + 1, now()->addDays(2));
+
+        return true;
     }
 
     /**
@@ -155,7 +202,7 @@ final class IssueRequests
             $data = GitHubIssues::readBody($issue['body'] ?? null);
 
             if ($data === null || ! is_string($data['url'] ?? null) || GitHubUrl::parse(GitHubUrl::normalize($data['url'])) === null) {
-                throw new SyncFailed('The issue has no valid request block.');
+                throw new SyncFailed('The issue has no valid GitHub repository link (https://github.com/owner/name).');
             }
 
             $owner = User::where('is_admin', true)->orderBy('id')->first() ?? User::orderBy('id')->first();
@@ -176,8 +223,15 @@ final class IssueRequests
             $this->issues->setState($number, 'processing');
 
             if ($existing !== null && $existing->status === RepositoryStatus::Ready) {
-                // Nothing will run for it: its README pictures step ended long ago, so do not wait for it.
-                Cache::put("publication:pictures:{$repository->id}:{$repository->last_sha}", true, now()->addDays(2));
+                $remoteSha = RemoteHead::of($existing->url);
+
+                if ($remoteSha !== null && $remoteSha !== $existing->last_sha) {
+                    // Newer commits on GitHub: the incremental update runs first; its end publishes it.
+                    $this->update->handle($existing, ProcessingTrigger::Manual);
+                } else {
+                    // Nothing will run for it: its README pictures step ended long ago, so do not wait for it.
+                    Cache::put("publication:pictures:{$repository->id}:{$repository->last_sha}", true, now()->addDays(2));
+                }
             }
 
             $this->coordinator->check($repository->fresh());

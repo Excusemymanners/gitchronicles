@@ -6,18 +6,23 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Process;
 
 /**
- * The worker's side of the requests repository (PUBLIC_TARGET=vercel): the private GitHub repository whose Issues
- * are the requests of the static site (written by deploy/vercel/lib/requests.js). Each issue has the label
- * "request" and one state label; its body holds one fenced JSON block (the repository, a status token, the people
- * who asked). The token is a fine-grained token limited to that repository, with Issues read and write
- * (GITHUB_REQUESTS_TOKEN, typed by the owner into this computer's .env). Every failure becomes a SyncFailed whose
- * message names the call and GitHub's answer, never the token.
+ * The worker's side of the requests repository (PUBLIC_TARGET=vercel): the GitHub repository whose Issues are the
+ * requests of the static site. Each issue has the label "request" and one state label ("received" when it has none).
+ * Its body is either one fenced JSON block written by the Vercel function (deploy/vercel/lib/requests.js: the
+ * repository, a status token, the people who asked) or the answer of the issue form the site opens
+ * (.github/ISSUE_TEMPLATE/request.yml: "### Repository" and the link). The token is GITHUB_REQUESTS_TOKEN (typed by
+ * the owner into this computer's .env) or, without it, the one of the GitHub CLI this computer is logged in with.
+ * Every failure becomes a SyncFailed whose message names the call and GitHub's answer, never the token.
  */
 class GitHubIssues
 {
     public const STATES = ['received', 'claimed', 'processing', 'published', 'failed'];
+
+    /** What is missing when the worker cannot reach the requests repository. */
+    public const NOT_CONFIGURED = 'Set GITHUB_REQUESTS_REPO in .env, and either GITHUB_REQUESTS_TOKEN or log the GitHub CLI in (gh auth login).';
 
     /**
      * The labels the requests use, with their colours on GitHub.
@@ -31,9 +36,32 @@ class GitHubIssues
         'failed' => 'cf222e',
     ];
 
+    /** The GitHub CLI's token, once asked (false: asked, and there is none). */
+    private string|false|null $cliToken = null;
+
     public function isConfigured(): bool
     {
-        return filled($this->repository()) && filled(config('gitchronicle.static_site.requests_token'));
+        return filled($this->repository()) && $this->token() !== '';
+    }
+
+    /**
+     * The token the worker calls GitHub with: GITHUB_REQUESTS_TOKEN, else the GitHub CLI's (`gh auth token`, when
+     * requests_use_gh_cli allows it), else ''. It never leaves this computer and is never printed.
+     */
+    private function token(): string
+    {
+        $token = trim((string) config('gitchronicle.static_site.requests_token'));
+
+        if ($token !== '' || ! config('gitchronicle.static_site.requests_use_gh_cli')) {
+            return $token;
+        }
+
+        if ($this->cliToken === null) {
+            $result = Process::timeout(15)->run('gh auth token');
+            $this->cliToken = $result->successful() && trim($result->output()) !== '' ? trim($result->output()) : false;
+        }
+
+        return $this->cliToken === false ? '' : $this->cliToken;
     }
 
     /**
@@ -57,7 +85,9 @@ class GitHubIssues
      */
     public function inState(string $state): array
     {
-        $issues = $this->send('GET', 'issues', ['labels' => "request,{$state}", 'state' => 'open', 'sort' => 'created', 'direction' => 'asc', 'per_page' => 100])->json();
+        // An issue of the form has only "request" until the worker labels it: "received" is the absence of a state.
+        $labels = $state === 'received' ? 'request' : "request,{$state}";
+        $issues = $this->send('GET', 'issues', ['labels' => $labels, 'state' => 'open', 'sort' => 'created', 'direction' => 'asc', 'per_page' => 100])->json();
 
         return array_values(array_filter((array) $issues, fn (array $issue): bool => ! isset($issue['pull_request']) && self::stateOf($issue) === $state));
     }
@@ -127,19 +157,48 @@ class GitHubIssues
     }
 
     /**
-     * The JSON block of an issue body, or null.
+     * What an issue asks for: its JSON block (the function's issues), or the "Repository" answer of the issue form
+     * as ['url' => …, 'note' => …, 'form' => true]; null when it has neither.
      *
      * @return array<string, mixed>|null
      */
     public static function readBody(?string $body): ?array
     {
-        if (preg_match('/```json\s*(.*?)```/s', (string) $body, $match) !== 1) {
+        if (preg_match('/```json\s*(.*?)```/s', (string) $body, $match) === 1) {
+            $data = json_decode($match[1], true);
+
+            return is_array($data) ? $data : null;
+        }
+
+        $answers = self::formAnswers((string) $body);
+
+        if (($answers['repository'] ?? '') === '') {
             return null;
         }
 
-        $data = json_decode($match[1], true);
+        $note = $answers['note'] ?? '';
 
-        return is_array($data) ? $data : null;
+        return ['url' => $answers['repository'], 'note' => $note === '' || $note === '_No response_' ? null : mb_substr($note, 0, 500), 'form' => true];
+    }
+
+    /**
+     * The answers of an issue form, keyed by their heading in lower case ("### Repository" → "repository").
+     *
+     * @return array<string, string>
+     */
+    private static function formAnswers(string $body): array
+    {
+        $answers = [];
+
+        foreach (preg_split('/^###\s+/m', str_replace("\r\n", "\n", $body)) ?: [] as $section) {
+            [$heading, $answer] = array_pad(explode("\n", $section, 2), 2, '');
+
+            if (trim($heading) !== '') {
+                $answers[mb_strtolower(trim($heading))] = trim($answer);
+            }
+        }
+
+        return $answers;
     }
 
     /**
@@ -165,7 +224,7 @@ class GitHubIssues
     private function send(string $method, string $path, array $data = [], array $allow = []): Response
     {
         if (! $this->isConfigured()) {
-            throw new SyncFailed('GITHUB_REQUESTS_REPO and GITHUB_REQUESTS_TOKEN must be set in .env.');
+            throw new SyncFailed(self::NOT_CONFIGURED);
         }
 
         try {
@@ -184,7 +243,7 @@ class GitHubIssues
     private function http(): PendingRequest
     {
         return Http::baseUrl(rtrim((string) config('gitchronicle.static_site.github_api'), '/').'/repos/'.$this->repository().'/')
-            ->withToken((string) config('gitchronicle.static_site.requests_token'))
+            ->withToken($this->token())
             ->withHeaders(['X-GitHub-Api-Version' => '2022-11-28', 'User-Agent' => 'gitchronicle-worker'])
             ->accept('application/vnd.github+json')
             ->timeout(30)

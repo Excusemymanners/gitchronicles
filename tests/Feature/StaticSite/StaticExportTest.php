@@ -138,6 +138,19 @@ class StaticExportTest extends TestCase
         }
     }
 
+    public function test_the_pages_open_the_github_issue_form_unless_requests_go_through_the_function(): void
+    {
+        config(['gitchronicle.static_site.requests_repo' => 'owner/requests', 'gitchronicle.static_site.requests_via' => 'issue']);
+        $this->artisan('static:export', ['repository' => (string) $this->repository->id])->assertSuccessful();
+
+        $this->assertSame('https://github.com/owner/requests/issues/new?template=request.yml', $this->staticConfig()['issueForm']);
+
+        config(['gitchronicle.static_site.requests_via' => 'function']);
+        $this->artisan('static:export', ['repository' => (string) $this->repository->id, '--force' => true])->assertSuccessful();
+
+        $this->assertNull($this->staticConfig()['issueForm']);
+    }
+
     public function test_the_romanian_differences_are_written_next_to_the_english_page(): void
     {
         $this->artisan('static:export', ['repository' => (string) $this->repository->id])->assertSuccessful();
@@ -283,5 +296,18 @@ class StaticExportTest extends TestCase
     private function site(string $path = ''): string
     {
         return $this->root.'/.vercel/output/static'.($path === '' ? '' : '/'.ltrim($path, '/'));
+    }
+
+    /**
+     * The static-site settings the exported repository page gives the client (window.__GITCHRONICLE_STATIC__).
+     *
+     * @return array<string, mixed>
+     */
+    private function staticConfig(): array
+    {
+        $html = (string) file_get_contents($this->site("repositories/{$this->repository->id}/index.html"));
+        preg_match('#window\.__GITCHRONICLE_STATIC__ = (\{.*?\});#', $html, $match);
+
+        return json_decode($match[1], true);
     }
 }

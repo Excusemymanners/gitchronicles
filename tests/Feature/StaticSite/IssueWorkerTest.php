@@ -47,6 +47,9 @@ class IssueWorkerTest extends TestCase
 
     private string $root;
 
+    /** The token the fake GitHub API expects. */
+    private string $expectedToken = 'test-token';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -199,6 +202,139 @@ class IssueWorkerTest extends TestCase
         $this->artisan('public:pull')->expectsOutputToContain('GITHUB_REQUESTS_TOKEN')->assertSuccessful();
     }
 
+    public function test_an_issue_of_the_github_form_is_claimed_and_keeps_its_text_when_published(): void
+    {
+        Bus::fake([ProcessRepository::class]);
+        $this->addFormIssue(2, 'https://github.com/octocat/Hello-World', 'professor');
+
+        $this->artisan('public:pull')->assertSuccessful();
+
+        $publication = SyncPublication::firstWhere('remote_request_id', 2);
+        $this->assertSame('processing', $publication->state);
+        $this->assertSame('https://github.com/octocat/hello-world', $publication->repository->url);
+        $this->assertSame('processing', GitHubIssues::stateOf($this->issues[2]));
+
+        $body = $this->issues[2]['body'];
+        app(IssueOutcome::class)->published(2, $publication->repository);
+
+        $this->assertSame($body, $this->issues[2]['body']);
+        $this->assertSame('closed', $this->issues[2]['state']);
+        $this->assertSame("Published: https://gitchronicle.vercel.app/repositories/{$publication->repository->id}", end($this->issues[2]['comments'])['body']);
+        // GitHub emails the visitor about the comment; this computer mails only the owner.
+        Mail::assertQueued(IssueRequestFinishedMail::class, fn ($mail) => $mail->hasTo('owner@example.com'));
+        Mail::assertQueuedCount(1);
+    }
+
+    public function test_a_request_for_a_published_repository_with_newer_commits_updates_it_first(): void
+    {
+        Bus::fake([ProcessRepository::class, PublishStaticSite::class]);
+        Process::fake(['*ls-remote*' => Process::result(output: str_repeat('b', 40)."\tHEAD\n")]);
+        $repository = Repository::factory()->complete()->create(['url' => 'https://github.com/octocat/hello-world', 'last_sha' => str_repeat('a', 40)]);
+        $this->addFormIssue(9, 'https://github.com/octocat/Hello-World', 'professor');
+
+        $this->artisan('public:pull')->assertSuccessful();
+
+        $this->assertSame(RepositoryStatus::Updating, $repository->fresh()->status);
+        Bus::assertDispatched(ProcessRepository::class, fn (ProcessRepository $job) => $job->repository->is($repository));
+        Bus::assertNotDispatched(PublishStaticSite::class);
+        $this->assertSame('processing', SyncPublication::firstWhere('remote_request_id', 9)->state);
+    }
+
+    public function test_a_request_for_an_up_to_date_published_repository_is_published_as_it_is(): void
+    {
+        Bus::fake([ProcessRepository::class, PublishStaticSite::class]);
+        Process::fake(['*ls-remote*' => Process::result(output: str_repeat('a', 40)."\tHEAD\n")]);
+        $repository = Repository::factory()->complete()->create(['url' => 'https://github.com/octocat/hello-world', 'last_sha' => str_repeat('a', 40)]);
+        $this->addFormIssue(10, 'https://github.com/octocat/Hello-World', 'professor');
+
+        $this->artisan('public:pull')->assertSuccessful();
+
+        Bus::assertNotDispatched(ProcessRepository::class);
+        Bus::assertDispatched(PublishStaticSite::class);
+        $this->assertSame(RepositoryStatus::Ready, $repository->fresh()->status);
+    }
+
+    public function test_an_issue_of_the_form_without_a_github_link_fails_with_the_reason(): void
+    {
+        $this->addFormIssue(3, 'my project', 'professor');
+
+        $this->artisan('public:pull')->assertSuccessful();
+
+        $this->assertSame('failed', GitHubIssues::stateOf($this->issues[3]));
+        $this->assertStringContainsString('no valid GitHub repository link', end($this->issues[3]['comments'])['body']);
+    }
+
+    public function test_form_issues_over_the_daily_limits_wait_until_the_next_day_with_one_comment(): void
+    {
+        Bus::fake([ProcessRepository::class]);
+        config(['gitchronicle.requests.per_day' => 2, 'gitchronicle.requests.per_email_per_day' => 1]);
+        $this->addFormIssue(4, 'https://github.com/octocat/one', 'professor');
+        $this->addFormIssue(5, 'https://github.com/octocat/two', 'professor');
+        $this->addFormIssue(6, 'https://github.com/octocat/three', 'student');
+        $this->addFormIssue(7, 'https://github.com/octocat/four', 'visitor');
+
+        $this->artisan('public:pull')->assertSuccessful();
+        $this->artisan('public:pull')->assertSuccessful();
+
+        $this->assertSame(['processing', 'received', 'processing', 'received'], array_map(fn (int $number): string => GitHubIssues::stateOf($this->issues[$number]), [4, 5, 6, 7]));
+        $this->assertCount(1, $this->issues[5]['comments']);
+        $this->assertStringContainsString('waits until tomorrow', $this->issues[7]['comments'][0]['body']);
+
+        $this->travel(1)->days();
+        $this->artisan('public:pull')->assertSuccessful();
+
+        $this->assertSame('processing', GitHubIssues::stateOf($this->issues[5]));
+        $this->assertSame('processing', GitHubIssues::stateOf($this->issues[7]));
+    }
+
+    public function test_without_a_token_the_worker_uses_the_github_cli_login(): void
+    {
+        Bus::fake([ProcessRepository::class]);
+        Process::preventStrayProcesses();
+        Process::fake(['gh auth token' => Process::result("cli-token\n")]);
+        config(['gitchronicle.static_site.requests_token' => null, 'gitchronicle.static_site.requests_use_gh_cli' => true]);
+        $this->expectedToken = 'cli-token';
+        $this->addFormIssue(8, 'https://github.com/octocat/Hello-World', 'professor');
+
+        $this->artisan('public:pull')->assertSuccessful();
+
+        $this->assertSame('processing', GitHubIssues::stateOf($this->issues[8]));
+        Process::assertRan('gh auth token');
+    }
+
+    public function test_a_deploy_without_the_vercel_token_uses_the_cli_login_and_the_linked_project(): void
+    {
+        Process::fake(['*vercel*' => Process::result("Production: https://gitchronicle-abc.vercel.app\n")]);
+        config(['gitchronicle.static_site.token' => null, 'gitchronicle.static_site.org_id' => null, 'gitchronicle.static_site.project_id' => null]);
+        $deployer = app(VercelDeployer::class);
+
+        $this->assertFalse($deployer->isConfigured());
+        File::ensureDirectoryExists($this->root.'/.vercel');
+        File::put($this->root.'/.vercel/project.json', '{"projectId":"prj_1","orgId":"team_1"}');
+
+        $this->assertSame('https://gitchronicle-abc.vercel.app', $deployer->deploy());
+        Process::assertRan(fn ($process) => in_array('--prebuilt', $process->command, true) && ! in_array('--token', $process->command, true)
+            && ! array_key_exists('VERCEL_ORG_ID', $process->environment));
+    }
+
+    /**
+     * An issue as GitHub writes it from the issue form (.github/ISSUE_TEMPLATE/request.yml): only the "request" label.
+     */
+    private function addFormIssue(int $number, string $repository, string $author): void
+    {
+        $this->issues[$number] = [
+            'number' => $number,
+            'title' => "Request: {$repository}",
+            'state' => 'open',
+            'user' => ['login' => $author],
+            'labels' => [['name' => 'request']],
+            'body' => "### Repository\n\n{$repository}\n\n### Note\n\n_No response_",
+            'created_at' => now()->toIso8601String(),
+            'updated_at' => now()->toIso8601String(),
+            'comments' => [],
+        ];
+    }
+
     /**
      * @param  list<array<string, mixed>>  $comments
      */
@@ -231,7 +367,7 @@ class IssueWorkerTest extends TestCase
      */
     private function github(Request $request): mixed
     {
-        $this->assertSame('Bearer test-token', $request->header('Authorization')[0] ?? null);
+        $this->assertSame("Bearer {$this->expectedToken}", $request->header('Authorization')[0] ?? null);
         $path = substr(strtok($request->url(), '?'), strlen(self::API));
         $data = $request->data();
 

@@ -388,7 +388,7 @@ final class SiteExporter
         $html = view('app', [
             'page' => $base,
             'staticSite' => [
-                'config' => ['locales' => $this->locales(), 'requestApi' => '/api/request', 'statusApi' => '/api/status'],
+                'config' => ['locales' => $this->locales(), 'requestApi' => '/api/request', 'statusApi' => '/api/status', 'issueForm' => $this->issueForm()],
                 'locales' => (object) $differences,
             ],
         ])->render();
@@ -563,6 +563,22 @@ final class SiteExporter
         App::setLocale($locale);
 
         return sha1(implode('|', [self::FORMAT, $buildHash, $repository->last_sha, $version]));
+    }
+
+    /**
+     * The address of the GitHub issue form the request form opens (STATIC_REQUESTS_VIA=issue, the default): the
+     * template .github/ISSUE_TEMPLATE/request.yml of the requests repository. Null when requests go through the
+     * Vercel function, or when no requests repository is set.
+     */
+    private function issueForm(): ?string
+    {
+        $repository = trim((string) config('gitchronicle.static_site.requests_repo'), '/');
+
+        if (config('gitchronicle.static_site.requests_via') !== 'issue' || preg_match('#^[\w.-]+/[\w.-]+$#', $repository) !== 1) {
+            return null;
+        }
+
+        return "https://github.com/{$repository}/issues/new?template=request.yml";
     }
 
     /**

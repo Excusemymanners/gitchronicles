@@ -29,7 +29,11 @@ final class IssueOutcome
         $link = self::publicLink($path);
         $fullName = (string) ($data['full_name'] ?? "{$repository->owner}/{$repository->name}");
 
-        $this->issues->updateData($number, [...$data, 'published_path' => $path]);
+        // The function's block gets the path its status page shows; an issue of the form keeps the visitor's words.
+        if (($data['form'] ?? false) !== true) {
+            $this->issues->updateData($number, [...$data, 'published_path' => $path]);
+        }
+
         $this->issues->setState($number, 'published');
         $this->issues->comment($number, "Published: {$link}");
         $this->issues->close($number);

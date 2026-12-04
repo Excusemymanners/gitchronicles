@@ -113,6 +113,10 @@ const ro: Dictionary = {
                 network: 'Cererea nu a putut fi trimisă. Verifică conexiunea și încearcă din nou.',
             },
         },
+        issue: {
+            submit: 'Continuă pe GitHub',
+            hint: 'Cererea se trimite pe GitHub, cu un cont GitHub gratuit; repository-ul și nota sunt deja completate. Calculatorul proprietarului face documentația când e pornit. Când e publicată, linkul apare ca un comentariu la cererea ta și GitHub îți trimite un email.',
+        },
         track: {
             keepLink: 'Păstrează acest link: e singurul drum înapoi la această pagină. Îți scriem pe email când repository-ul e gata.',
             loading: 'Căutăm cererea ta…',
