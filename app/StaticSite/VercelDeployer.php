@@ -76,7 +76,7 @@ class VercelDeployer
 
         File::put($this->manifestPath(), json_encode(array_map(fn (array $file): string => $file['hash'], $this->currentFiles()), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
-        preg_match_all('#https://\S+\.vercel\.app\S*#', $result->output(), $matches);
+        preg_match_all('#https://[\w.-]+\.vercel\.app(?:/[\w./-]*)?#', $result->output(), $matches);
 
         return (string) (end($matches[0]) ?: trim($result->output()));
     }

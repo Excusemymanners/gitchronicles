@@ -304,7 +304,7 @@ class IssueWorkerTest extends TestCase
 
     public function test_a_deploy_without_the_vercel_token_uses_the_cli_login_and_the_linked_project(): void
     {
-        Process::fake(['*vercel*' => Process::result("Production: https://gitchronicle-abc.vercel.app\n")]);
+        Process::fake(['*vercel*' => Process::result("{\"url\": \"https://gitchronicle-abc.vercel.app\",\n}\n")]);
         config(['gitchronicle.static_site.token' => null, 'gitchronicle.static_site.org_id' => null, 'gitchronicle.static_site.project_id' => null]);
         $deployer = app(VercelDeployer::class);
 
