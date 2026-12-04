@@ -87,6 +87,10 @@
         ],
         "pre-package-uninstall": [
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
+        ],
+        "demo": [
+            "Composer\\Config::disableProcessTimeout",
+            "bash scripts/demo-tunnel.sh"
         ]
     },
     "extra": {
