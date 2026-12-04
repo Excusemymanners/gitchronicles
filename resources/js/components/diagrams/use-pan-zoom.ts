@@ -10,6 +10,11 @@ export const MAX_SCALE = 4;
 const FIT_MARGIN = 16;
 /** The smallest scale of a drawing fitted to the width: Mermaid's 14 px labels stay at 12 px (wider drawings are panned). */
 const READABLE_SCALE = 12 / 14;
+/**
+ * Below this canvas width (a phone) a drawing fitted to the width is shown whole, however small: at the readable scale a
+ * phone showed only a corner of it, mostly empty canvas. Two fingers or the full screen make it readable.
+ */
+const NARROW_CANVAS = 640;
 /** One click on + or − multiplies the scale by this. */
 const ZOOM_STEP = 1.25;
 /** A pointer that moved less than this many pixels between press and release was a click, not a drag. */
@@ -29,6 +34,16 @@ type Size = { width: number; height: number };
  * With `fitWidth` the diagram is fitted to the canvas width only and starts at the top: what does not fit in
  * the height is reached by scrolling the wheel inside the canvas (the page scrolls on when the end is reached).
  */
+/**
+ * The scale of a drawing fitted to the width of its canvas: never enlarged, at least readable on a wide canvas, and
+ * whole on a narrow one (NARROW_CANVAS). The diagram viewer sizes the canvas height with the same scale.
+ */
+export function widthFitScale(canvasWidth: number, contentWidth: number): number {
+    const widthScale = (canvasWidth - FIT_MARGIN * 2) / contentWidth;
+
+    return Math.min(Math.max(widthScale, canvasWidth < NARROW_CANVAS ? 0 : READABLE_SCALE), 1);
+}
+
 export function usePanZoom(canvasRef: RefObject<HTMLElement | null>, contentSize: Size | null, fitWidth = false) {
     const [view, setView] = useState<PanZoom>({ scale: 1, x: 0, y: 0 });
     const [animated, setAnimated] = useState(false);
@@ -58,7 +73,7 @@ export function usePanZoom(canvasRef: RefObject<HTMLElement | null>, contentSize
 
             // A very tall diagram may need less than MIN_SCALE to fit: "fit" always wins over the zoom limits.
             const widthScale = (canvas.clientWidth - FIT_MARGIN * 2) / contentSize.width;
-            const scale = fitWidth ? Math.min(Math.max(widthScale, READABLE_SCALE), 1) : Math.min(widthScale, (canvas.clientHeight - FIT_MARGIN * 2) / contentSize.height, 1);
+            const scale = fitWidth ? widthFitScale(canvas.clientWidth, contentSize.width) : Math.min(widthScale, (canvas.clientHeight - FIT_MARGIN * 2) / contentSize.height, 1);
 
             apply(
                 {

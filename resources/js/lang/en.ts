@@ -766,6 +766,7 @@ const en = {
             pngFailed: 'Couldn’t make the PNG in this browser. Download the SVG instead.',
             canvasLabel: 'Diagram: {title}. Drag to move, Ctrl and scroll to zoom, plus and minus keys to zoom, 0 to fit.',
             hint: 'Ctrl + scroll to zoom · drag to move',
+            touchHint: 'Two fingers to zoom · full screen to read',
             openModule: 'Open the documentation of {path}',
             openDocs: 'Open the module’s documentation',
             close: 'Close',

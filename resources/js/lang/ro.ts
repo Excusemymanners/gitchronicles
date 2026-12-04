@@ -764,6 +764,7 @@ const ro: Dictionary = {
             pngFailed: 'Nu am putut face PNG-ul în acest browser. Descarcă SVG-ul.',
             canvasLabel: 'Diagramă: {title}. Trage ca s-o muți, Ctrl și rotița pentru zoom, tastele plus și minus pentru zoom, 0 ca s-o potrivești.',
             hint: 'Ctrl + rotița pentru zoom · trage ca să muți',
+            touchHint: 'Două degete pentru zoom · ecran complet pentru citit',
             openModule: 'Deschide documentația pentru {path}',
             openDocs: 'Deschide documentația modulului',
             close: 'Închide',

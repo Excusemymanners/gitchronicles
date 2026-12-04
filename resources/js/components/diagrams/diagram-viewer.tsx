@@ -4,7 +4,7 @@ import type { KeyboardEvent, MouseEvent } from 'react';
 import { CloseIcon } from '@/components/icons';
 import { CopyCodeIcon, DownloadIcon, FitIcon, FullScreenIcon, ImageIcon, ZoomInIcon, ZoomOutIcon } from '@/components/diagrams/diagram-icons';
 import { downloadPng, downloadSvg, fileNameFor } from '@/components/diagrams/diagram-export';
-import { usePanZoom } from '@/components/diagrams/use-pan-zoom';
+import { usePanZoom, widthFitScale } from '@/components/diagrams/use-pan-zoom';
 import type { DiagramModules } from '@/components/diagrams/types';
 import { useI18n } from '@/hooks/use-i18n';
 import { formatNumber } from '@/lib/format';
@@ -63,7 +63,7 @@ export default function DiagramViewer({ svg, code, title, modules, docsBase, onF
     const [canvasWidth, setCanvasWidth] = useState(0);
     const [viewportHeight, setViewportHeight] = useState(() => (typeof window === 'undefined' ? 800 : window.innerHeight));
     const growsWithDrawing = fitWidth && !isFullScreen && size !== null && canvasWidth > 0;
-    const grownHeight = growsWithDrawing ? Math.round(Math.min(viewportHeight * 0.8, Math.max(288, size.height * Math.min(Math.max((canvasWidth - 32) / size.width, 12 / 14), 1) + 32))) : undefined;
+    const grownHeight = growsWithDrawing ? Math.round(Math.min(viewportHeight * 0.8, Math.max(288, size.height * widthFitScale(canvasWidth, size.width) + 32))) : undefined;
 
     // The canvas width and the screen height decide how tall the canvas of a drawing fitted to the width is.
     useEffect(() => {
@@ -335,8 +335,11 @@ export default function DiagramViewer({ svg, code, title, modules, docsBase, onF
                     </div>
                 )}
 
-                <p className="pointer-events-none absolute right-2 bottom-2 hidden rounded-sm bg-surface/90 px-2 py-0.5 text-xs text-ink-subtle sm:block">
+                <p className="pointer-events-none absolute right-2 bottom-2 hidden rounded-sm bg-surface/90 px-2 py-0.5 text-xs text-ink-subtle sm:block pointer-coarse:hidden">
                     {t('diagrams.mermaid.hint')}
+                </p>
+                <p className="pointer-events-none absolute right-2 bottom-2 hidden rounded-sm bg-surface/90 px-2 py-0.5 text-xs text-ink-subtle pointer-coarse:block">
+                    {t('diagrams.mermaid.touchHint')}
                 </p>
             </div>
         </div>
