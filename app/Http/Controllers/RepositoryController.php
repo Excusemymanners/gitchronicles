@@ -16,6 +16,7 @@ use App\Http\Resources\RepositoryCardResource;
 use App\Http\Resources\RepositoryShowcaseResource;
 use App\Models\Document;
 use App\Models\Repository;
+use App\StaticSite\StaticExport;
 use App\Support\GitHubUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,7 +39,9 @@ class RepositoryController extends Controller
      */
     public function index(): Response
     {
+        // The static export (StaticExport) lists only the repositories it publishes.
         $repositories = RepositoryCardResource::withFacts(Repository::query())
+            ->when(StaticExport::current(), fn ($query, StaticExport $export) => $query->whereKey($export->repositoryIds))
             ->latest()
             ->latest('id')
             ->get();

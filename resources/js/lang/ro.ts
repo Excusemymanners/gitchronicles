@@ -45,7 +45,7 @@ const ro: Dictionary = {
     requests: {
         form: {
             title: 'Cere un repository',
-            lead: 'Acest server arată repository-uri deja documentate. Cere unul și se procesează pe calculatorul propriu al proprietarului; îți scriem pe email când e gata.',
+            lead: 'Acest site arată repository-uri deja documentate. Cere unul și se procesează pe calculatorul propriu al proprietarului; îți scriem pe email când e gata.',
             urlLabel: 'Linkul repository-ului de pe GitHub',
             urlPlaceholder: 'https://github.com/proprietar/nume',
             emailLabel: 'Emailul tău',
@@ -90,6 +90,38 @@ const ro: Dictionary = {
             cancel: 'Anulează',
             retry: 'Reîncearcă',
             reasonLabel: 'Motiv',
+        },
+    },
+    staticSite: {
+        form: {
+            sent: 'Cererea a fost trimisă. Păstrează linkul de mai jos: arată cum merge cererea, iar când repository-ul e gata îți scriem pe email.',
+            joined: 'Cineva a cerut deja acest repository. Te-am adăugat la cei cărora le scriem când e gata.',
+            published: 'Acest repository e deja publicat aici. Îl deschidem…',
+            follow: 'Urmărește cererea',
+            errors: {
+                invalid_url: 'Scrie linkul unui repository GitHub, de forma https://github.com/proprietar/nume.',
+                invalid_email: 'Scrie o adresă de email la care îți putem scrie.',
+                not_found: 'GitHub nu are niciun repository public la această adresă.',
+                fork: 'Acest repository e un fork. Cere repository-ul original.',
+                too_large: 'Acest repository e mai mare decât acceptă site-ul.',
+                github_unavailable: 'GitHub nu poate fi contactat acum. Încearcă din nou peste câteva minute.',
+                limit_site: 'Site-ul a primit azi toate cererile pe care le poate primi. Încearcă din nou mâine.',
+                limit_ip: 'Ai trimis deja cererile pe care un vizitator le poate trimite într-o zi. Încearcă din nou mâine.',
+                limit_email: 'Această adresă de email a cerut deja câte repository-uri poate cere într-o zi. Încearcă din nou mâine.',
+                not_configured: 'Cererile nu sunt încă deschise pe acest site.',
+                failed: 'Cererea nu a putut fi trimisă. Reîncarcă pagina și încearcă din nou.',
+                network: 'Cererea nu a putut fi trimisă. Verifică conexiunea și încearcă din nou.',
+            },
+        },
+        track: {
+            keepLink: 'Păstrează acest link: e singurul drum înapoi la această pagină. Îți scriem pe email când repository-ul e gata.',
+            loading: 'Căutăm cererea ta…',
+            notFound: 'Nu există nicio cerere la acest link. Folosește linkul întreg primit când ai trimis-o.',
+            unavailable: 'Cererea nu poate fi verificată acum. Pagina încearcă din nou singură.',
+        },
+        assistant: {
+            freeQuestions: 'Întrebările libere merg în aplicația live. Aici asistentul răspunde la întrebările sugerate, cu codul care le răspunde.',
+            suggested: 'Întrebări sugerate',
         },
     },
     nav: {

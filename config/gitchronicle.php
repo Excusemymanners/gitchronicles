@@ -95,6 +95,54 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Where the public copy lives (PUBLIC_TARGET)
+    |--------------------------------------------------------------------------
+    |
+    | The worker publishes to one of two targets:
+    |
+    | - "server" (default): the live PHP server of the public role (the sync API above);
+    | - "vercel": a static copy of the site on Vercel. Requests are Issues of a private GitHub repository of the
+    |   owner (written by the Vercel function in deploy/vercel/api), the worker claims them with labels and comments,
+    |   and every finished repository is exported with `static:export` and deployed with `static:deploy`.
+    |
+    */
+
+    'public_target' => env('PUBLIC_TARGET', 'server'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Static export and Vercel (PUBLIC_TARGET=vercel)
+    |--------------------------------------------------------------------------
+    |
+    | - path: the Vercel project folder; the site is written to <path>/.vercel/output/static, next to the
+    |   function and config.json (Vercel's Build Output API), so `vercel deploy --prebuilt` uploads it as it is;
+    | - site_url: the public address of the site (VERCEL_SITE_URL), for the links in mails and issue comments;
+    | - max_file_mb: the largest file the export writes. Vercel Hobby refuses uploads over 100 MB, so a bigger
+    |   video gets a smaller web encode (FFmpeg) and any other bigger file is left out;
+    | - token, org_id, project_id: what `vercel deploy` needs (VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID),
+    |   only on the owner's computer.
+    |
+    | The requests repository: requests_repo is "owner/name" of the private repository whose Issues are the
+    | requests (GITHUB_REQUESTS_REPO) and requests_token a fine-grained token limited to it, with Issues read and
+    | write (GITHUB_REQUESTS_TOKEN). lease_hours: a claim with no heartbeat comment for this long is taken back.
+    |
+    */
+
+    'static_site' => [
+        'path' => env('STATIC_SITE_PATH', storage_path('app/static-site')),
+        'site_url' => env('VERCEL_SITE_URL'),
+        'max_file_mb' => (int) env('STATIC_MAX_FILE_MB', 95),
+        'token' => env('VERCEL_TOKEN'),
+        'org_id' => env('VERCEL_ORG_ID'),
+        'project_id' => env('VERCEL_PROJECT_ID'),
+        'requests_repo' => env('GITHUB_REQUESTS_REPO'),
+        'requests_token' => env('GITHUB_REQUESTS_TOKEN'),
+        'lease_hours' => (int) env('REQUEST_CLAIM_TIMEOUT_HOURS', 6),
+        'github_api' => env('GITHUB_API_URL', 'https://api.github.com'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Content language
     |--------------------------------------------------------------------------
     |

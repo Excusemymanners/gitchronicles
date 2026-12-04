@@ -7,6 +7,7 @@ use App\Models\Repository;
 use App\Models\SyncPublication;
 use App\Support\Role;
 use App\Sync\BundleUploader;
+use App\Sync\PublicationCoordinator;
 use App\Sync\SyncFailed;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -19,6 +20,8 @@ use Illuminate\Console\Command;
  *     php artisan public:push 12            (by id)
  *     php artisan public:push owner/name
  *     php artisan public:push --all         (every ready repository)
+ *
+ * With PUBLIC_TARGET=vercel it exports the static site with them (static:export) and deploys it (static:deploy).
  */
 #[Signature('public:push
     {repository? : The id or "owner/name" of a ready repository}
@@ -32,6 +35,13 @@ class PublicPush extends Command
             $this->components->error('public:push works only with GITCHRONICLE_ROLE=worker.');
 
             return self::FAILURE;
+        }
+
+        if (PublicationCoordinator::targetsVercel()) {
+            // The static site: export (the given repository, or every ready one) and deploy.
+            $export = $this->call('static:export', array_filter(['repository' => $this->argument('repository'), '--all' => $this->option('all')]));
+
+            return $export === self::SUCCESS ? $this->call('static:deploy') : $export;
         }
 
         $repositories = $this->option('all')

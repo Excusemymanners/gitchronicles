@@ -12,6 +12,7 @@ use App\Models\Module;
 use App\Models\ModuleDependency;
 use App\Models\ProcessingRun;
 use App\Models\Repository;
+use App\StaticSite\StaticExport;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -93,8 +94,8 @@ final class DocumentVisuals
         }
 
         $suffix = '?v='.substr((string) $repository->last_sha, 0, 7);
-        $sections = ReadmeDescription::sections($manifest, $document->markdown, fn (string $file, ?int $width, ?int $height): string => route('repositories.docs.picture', [$repository, pathinfo($file, PATHINFO_FILENAME)], absolute: false)
-            .$suffix.($width && $height ? "#{$width}x{$height}" : ''));
+        $sections = ReadmeDescription::sections($manifest, $document->markdown, fn (string $file, ?int $width, ?int $height): string => StaticExport::fileUrl(route('repositories.docs.picture', [$repository, pathinfo($file, PATHINFO_FILENAME)], absolute: false).$suffix, basename($file))
+            .($width && $height ? "#{$width}x{$height}" : ''));
 
         if ($sections === []) {
             return null;
@@ -118,7 +119,7 @@ final class DocumentVisuals
 
         return array_map(fn (array $picture): array => [
             'id' => $picture['id'],
-            'url' => route('repositories.docs.picture', [$repository, $picture['id']], absolute: false).'?v='.substr((string) $repository->last_sha, 0, 7),
+            'url' => StaticExport::fileUrl(route('repositories.docs.picture', [$repository, $picture['id']], absolute: false).'?v='.substr((string) $repository->last_sha, 0, 7), $picture['file']),
             'width' => $picture['width'],
             'height' => $picture['height'],
             'alt' => $picture['alt'],
@@ -140,7 +141,7 @@ final class DocumentVisuals
         }
 
         return [
-            'url' => route('repositories.docs.picture', [$repository, 'github-page'], absolute: false).'?v='.substr((string) $repository->last_sha, 0, 7),
+            'url' => StaticExport::fileUrl(route('repositories.docs.picture', [$repository, 'github-page'], absolute: false).'?v='.substr((string) $repository->last_sha, 0, 7), 'github-page.'.pathinfo($file['path'], PATHINFO_EXTENSION)),
             'width' => $file['width'],
             'height' => $file['height'],
             'captured_at' => $file['captured_at'],

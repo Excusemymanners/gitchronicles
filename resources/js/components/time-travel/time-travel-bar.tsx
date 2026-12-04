@@ -6,6 +6,7 @@ import { shortSha } from '@/lib/format';
 import { formatDay } from '@/lib/history-format';
 import { translate } from '@/lib/i18n';
 import type { ProcessedCommit } from '@/types/history';
+import { isStaticSite } from '@/lib/static-site';
 
 type Props = {
     /** Processed commits, from the oldest to the newest. */
@@ -46,7 +47,8 @@ export default function TimeTravelBar({ commits, selected }: Props) {
     const selectId = useId();
     const [isOpen, setIsOpen] = useState(selected !== null);
 
-    if (commits.length < 2) {
+    // Travelling in time asks the server for another version (?sha=): the static copy shows the current one only.
+    if (commits.length < 2 || isStaticSite()) {
         return null;
     }
 

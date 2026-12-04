@@ -6,6 +6,7 @@ use App\Enums\MediaKind;
 use App\Enums\MediaLanguage;
 use App\Models\MediaAsset;
 use App\Models\Repository;
+use App\StaticSite\StaticExport;
 use App\Support\StoredMessage;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -120,7 +121,9 @@ class PresentationMediaResource extends JsonResource
             return null;
         }
 
-        return route($routeName, ['repository' => $this->id, 'lang' => $asset->language->value, 'v' => $asset->generated_at?->timestamp], absolute: false);
+        $url = route($routeName, ['repository' => $this->id, 'lang' => $asset->language->value, 'v' => $asset->generated_at?->timestamp], absolute: false);
+
+        return StaticExport::fileUrl($url, $this->staticName($asset, $format));
     }
 
     /**
@@ -132,10 +135,28 @@ class PresentationMediaResource extends JsonResource
             return null;
         }
 
-        return route('repositories.media.download', [
+        $url = route('repositories.media.download', [
             'repository' => $this->id,
             'format' => $format,
             ...($asset->kind === MediaKind::Video ? ['lang' => $asset->language->value] : []),
         ], absolute: false);
+
+        return StaticExport::fileUrl($url, $this->staticName($asset, $format));
+    }
+
+    /**
+     * The name of the file in the static export (see StaticExport::fileUrl). The video and its download share one
+     * name, so the static site holds the video once.
+     */
+    private function staticName(MediaAsset $asset, string $format): string
+    {
+        $language = $asset->language->value;
+
+        return match ($format) {
+            'mp4' => "{$this->name}-{$language}-video.mp4",
+            'poster' => "poster-{$language}.jpg",
+            'vtt' => "captions-{$language}.vtt",
+            default => "{$this->name}-slides.{$format}",
+        };
     }
 }

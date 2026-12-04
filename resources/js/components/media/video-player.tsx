@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { useI18n } from '@/hooks/use-i18n';
+import { isStaticSite } from '@/lib/static-site';
 import type { PresentationVideo } from '@/types/media';
 
 /** What the player must know about the repository to name the video and link to its page. */
@@ -101,6 +102,11 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
         setSession(null);
     }, []);
 
+    useStaticCarryOver(session, videoRef, (restored, at, shouldPlay) => {
+        pending.current = { time: at, shouldPlay, previousDuration: null };
+        setSession(restored);
+    });
+
     const isDocked = slotElement !== null;
 
     const value = useMemo<VideoPlayerValue>(
@@ -123,6 +129,66 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
             )}
         </VideoPlayerContext.Provider>
     );
+}
+
+/** The sessionStorage key that carries the playing video from one static page to the next. */
+const CARRY_OVER_KEY = 'gitchronicle-static-video';
+
+/**
+ * On the static site every visit is a full page load, so the workspace layout (and its <video>) does not survive a
+ * change of section. To keep the mini player, the video, its position and whether it played are kept in
+ * sessionStorage when the page is left and taken back when the next page of the same repository opens: there is no
+ * slot on that page, so the video shows in the mini player, where it was. (The browser may refuse to play by itself
+ * after a page load; the video then waits, paused, at the same second.)
+ */
+function useStaticCarryOver(
+    session: Session | null,
+    videoRef: RefObject<HTMLVideoElement | null>,
+    restore: (session: Session, at: number, shouldPlay: boolean) => void,
+) {
+    const restoreRef = useRef(restore);
+
+    useEffect(() => {
+        if (!isStaticSite()) {
+            return;
+        }
+
+        const saved = sessionStorage.getItem(CARRY_OVER_KEY);
+        sessionStorage.removeItem(CARRY_OVER_KEY);
+
+        if (saved === null) {
+            return;
+        }
+
+        try {
+            const { session: carried, time, playing } = JSON.parse(saved) as { session: Session; time: number; playing: boolean };
+            const repositoryPath = carried.mediaHref.split('/').slice(0, 3).join('/');
+
+            if (window.location.pathname.startsWith(`${repositoryPath}/`) || window.location.pathname === repositoryPath) {
+                restoreRef.current(carried, time, playing);
+            }
+        } catch {
+            // A damaged value is simply forgotten.
+        }
+    }, []);
+
+    useEffect(() => {
+        if (!isStaticSite() || session === null) {
+            return;
+        }
+
+        function keep() {
+            const element = videoRef.current;
+
+            if (session !== null && element !== null) {
+                sessionStorage.setItem(CARRY_OVER_KEY, JSON.stringify({ session, time: element.currentTime, playing: !element.paused }));
+            }
+        }
+
+        window.addEventListener('pagehide', keep);
+
+        return () => window.removeEventListener('pagehide', keep);
+    }, [session, videoRef]);
 }
 
 export function useVideoPlayer(): VideoPlayerValue {

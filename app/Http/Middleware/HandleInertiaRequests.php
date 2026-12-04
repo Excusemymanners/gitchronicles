@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\StaticSite\StaticExport;
 use App\Support\Role;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -55,8 +56,9 @@ class HandleInertiaRequests extends Middleware
                     'is_admin' => (bool) $request->user()->is_admin,
                 ],
             ],
-            'request_mode' => Role::isPublic(),
-            'registration_open' => Role::registrationOpen(),
+            // The static export (StaticExport) looks like the public server: the request form, no accounts.
+            'request_mode' => Role::isPublic() || StaticExport::isActive(),
+            'registration_open' => Role::registrationOpen() && ! StaticExport::isActive(),
             'locale' => app()->getLocale(),
             'locales' => config('app.supported_locales'),
         ];

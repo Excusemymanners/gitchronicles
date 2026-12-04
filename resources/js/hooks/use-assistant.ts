@@ -1,7 +1,8 @@
-import { useHttp } from '@inertiajs/react';
+import { useHttp, usePage } from '@inertiajs/react';
 import type { HttpResponse } from '@inertiajs/core';
 import { useCallback, useRef, useState } from 'react';
 import { pluralize, translate } from '@/lib/i18n';
+import { isStaticSite } from '@/lib/static-site';
 import type { AssistantReply } from '@/types';
 
 /** Lungimile acceptate de server pentru o întrebare (AskAssistantRequest). */
@@ -38,10 +39,22 @@ export function useAssistant(repositoryId: number) {
     const [messages, setMessages] = useState<AssistantMessage[]>([]);
     const [failure, setFailure] = useState<FailedQuestion | null>(null);
     const nextId = useRef(1);
+    // On the static site (no server), the answers to the suggested questions, written at export time (Assistant page only).
+    const staticAnswers = usePage<{ static_answers?: StaticAnswer[] }>().props.static_answers;
 
     const send = useCallback(
         (payload: Payload) => {
             setFailure(null);
+
+            if (isStaticSite()) {
+                answerStatically(payload, staticAnswers, repositoryId, {
+                    reply: (reply) => setMessages((current) => [...current, { id: nextId.current++, role: 'assistant', reply }]),
+                    fail: (message) => setFailure({ message, payload }),
+                });
+
+                return;
+            }
+
             http.setData(payload);
 
             // Erorile ajung prin callback-uri; promisiunea respinsă nu mai are nimic de spus.
@@ -60,7 +73,7 @@ export function useAssistant(repositoryId: number) {
                 },
             }).catch(() => {});
         },
-        [http, repositoryId],
+        [http, repositoryId, staticAnswers],
     );
 
     /** Trimite o întrebare. Întoarce `false` când nu poate (prea scurtă sau un răspuns e încă în lucru). */
@@ -155,5 +168,35 @@ function serverMessage(response: HttpResponse): string | null {
         return typeof body === 'object' && body !== null && 'message' in body && typeof body.message === 'string' ? body.message : null;
     } catch {
         return null;
+    }
+}
+
+/** A suggested question and the reply the retrieval-only assistant gave at export time (App\\StaticSite\\SiteExporter). */
+type StaticAnswer = { question: string; reply: AssistantReply };
+
+/**
+ * The static site cannot ask the server. On the Assistant page the suggested questions get the reply written at export
+ * time; any other question gets the note that free questions work in the live app. From another page (no answers
+ * there) the question opens the Assistant page, which asks it again (`?ask=`).
+ */
+function answerStatically(
+    payload: Payload,
+    answers: StaticAnswer[] | undefined,
+    repositoryId: number,
+    show: { reply: (reply: AssistantReply) => void; fail: (message: string) => void },
+): void {
+    if (answers === undefined) {
+        window.location.assign(`/repositories/${repositoryId}/assistant?ask=${encodeURIComponent(payload.question)}`);
+
+        return;
+    }
+
+    const asked = payload.question.trim().toLowerCase();
+    const found = answers.find((answer) => answer.question.trim().toLowerCase() === asked);
+
+    if (found === undefined) {
+        show.fail(translate('staticSite.assistant.freeQuestions'));
+    } else {
+        show.reply(found.reply);
     }
 }

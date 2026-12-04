@@ -2,6 +2,7 @@ import { router, usePage } from '@inertiajs/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FocusEvent } from 'react';
 import { useI18n } from '@/hooks/use-i18n';
+import { chooseStaticLocale, isStaticSite } from '@/lib/static-site';
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
@@ -57,6 +58,13 @@ export default function LanguageSwitch() {
 
     function choose(code: string) {
         setIsOpen(false);
+
+        if (code !== locale && isStaticSite()) {
+            // The static site has no server to remember the choice: the browser does, and the page loads again.
+            chooseStaticLocale(code);
+
+            return;
+        }
 
         if (code !== locale) {
             // preserveState păstrează ce ai scris deja într-un formular; preserveScroll, locul din pagină.

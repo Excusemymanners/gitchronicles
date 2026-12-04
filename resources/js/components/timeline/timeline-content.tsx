@@ -11,6 +11,7 @@ import { formatNumber } from '@/lib/format';
 import { formatMonth, monthKey } from '@/lib/history-format';
 import type { RepositoryItem } from '@/types';
 import type { CommitItem, CommitPage, Contributor, HistorySummary, Hotspot, ProcessingRunItem } from '@/types/history';
+import { isStaticSite } from '@/lib/static-site';
 
 export type TimelineContentProps = {
     repository: RepositoryItem;
@@ -65,7 +66,8 @@ export default function TimelineContent({ repository, summary, commits, runs, ho
                     <h2 id="timeline-commits-heading" className="text-lg font-semibold tracking-tight">
                         {t('timeline.commits')}
                     </h2>
-                    <SearchBox repositoryId={repository.id} initialQuery={filters.q} />
+                    {/* The search asks the server; the static copy lists every exported commit instead. */}
+                    {!isStaticSite() && <SearchBox repositoryId={repository.id} initialQuery={filters.q} />}
                     <CommitTimeline repository={repository} commits={commits.data} runs={runs} query={filters.q} />
                 </section>
 

@@ -18,6 +18,26 @@
             document.documentElement.classList.toggle('dark', theme !== 'light');
         })();
     </script>
+    @isset($staticSite)
+        {{--
+            The static copy of the site (App\StaticSite\SiteExporter): the flag the client reads (resources/js/lib/static-site.ts)
+            and the interface language chosen in this browser, set before the scripts start, like the theme above.
+            The Romanian differences of this page's props follow as JSON, so the language switch needs no server.
+        --}}
+        <script>
+            window.__GITCHRONICLE_STATIC__ = {!! json_encode($staticSite['config'], JSON_HEX_TAG | JSON_UNESCAPED_SLASHES) !!};
+            (function () {
+                var locale = null;
+                try {
+                    locale = localStorage.getItem('gitchronicle-locale');
+                } catch (e) {}
+                if (locale && window.__GITCHRONICLE_STATIC__.locales.indexOf(locale) !== -1) {
+                    document.documentElement.lang = locale;
+                }
+            })();
+        </script>
+        <script type="application/json" id="gitchronicle-static-locales">{!! json_encode($staticSite['locales'], JSON_HEX_TAG | JSON_UNESCAPED_SLASHES) !!}</script>
+    @endisset
     <title inertia>{{ config('app.name') }}</title>
     <link rel="icon" href="/brand/favicon.ico" sizes="32x32">
     <link rel="icon" href="/brand/favicon-16.png" type="image/png" sizes="16x16">

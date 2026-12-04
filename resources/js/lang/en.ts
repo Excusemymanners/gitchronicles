@@ -47,7 +47,7 @@ const en = {
     requests: {
         form: {
             title: 'Request a repository',
-            lead: 'This server shows repositories that were already documented. Ask for one and it is processed on the owner’s own computer; we email you when it is ready.',
+            lead: 'This site shows repositories that were already documented. Ask for one and it is processed on the owner’s own computer; we email you when it is ready.',
             urlLabel: 'GitHub repository link',
             urlPlaceholder: 'https://github.com/owner/name',
             emailLabel: 'Your email',
@@ -92,6 +92,38 @@ const en = {
             cancel: 'Cancel',
             retry: 'Retry',
             reasonLabel: 'Reason',
+        },
+    },
+    staticSite: {
+        form: {
+            sent: 'Request sent. Keep the link below: it shows how your request is doing, and we email you when the repository is ready.',
+            joined: 'Someone already asked for this repository. You were added to the people we email when it is ready.',
+            published: 'This repository is already published here. Opening it…',
+            follow: 'Follow your request',
+            errors: {
+                invalid_url: 'Enter the link of a GitHub repository, like https://github.com/owner/name.',
+                invalid_email: 'Enter an email address we can write to.',
+                not_found: 'GitHub has no public repository with this address.',
+                fork: 'This repository is a fork. Request the original repository instead.',
+                too_large: 'This repository is larger than this site accepts.',
+                github_unavailable: 'GitHub cannot be reached right now. Please try again in a few minutes.',
+                limit_site: 'The site has reached today’s limit of requests. Please try again tomorrow.',
+                limit_ip: 'You have already sent the requests one visitor may send in a day. Please try again tomorrow.',
+                limit_email: 'This email address has already asked for the repositories it may ask for in a day. Please try again tomorrow.',
+                not_configured: 'Requests are not open on this site yet.',
+                failed: 'The request could not be sent. Reload the page and try again.',
+                network: 'The request could not be sent. Check your connection and try again.',
+            },
+        },
+        track: {
+            keepLink: 'Keep this link: it is the only way back to this page. We email you when the repository is ready.',
+            loading: 'Looking up your request…',
+            notFound: 'There is no request at this link. Use the whole link you received when you sent it.',
+            unavailable: 'The request cannot be looked up right now. This page tries again by itself.',
+        },
+        assistant: {
+            freeQuestions: 'Free questions work in the live app. Here the assistant answers the suggested questions, with the code that answers them.',
+            suggested: 'Suggested questions',
         },
     },
     nav: {

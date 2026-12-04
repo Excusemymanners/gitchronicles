@@ -13,6 +13,7 @@ use App\Models\MediaAsset;
 use App\Models\Module;
 use App\Models\ModuleDependency;
 use App\Models\Repository;
+use App\StaticSite\StaticExport;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Collection;
@@ -170,7 +171,10 @@ class WorkspaceResource extends JsonResource
             'status_label' => $video->status->label(),
             'poster' => $video->file('poster') === null
                 ? null
-                : route('repositories.media.poster', ['repository' => $this->id, 'lang' => $video->language->value, 'v' => $video->generated_at?->timestamp], absolute: false),
+                : StaticExport::fileUrl(
+                    route('repositories.media.poster', ['repository' => $this->id, 'lang' => $video->language->value, 'v' => $video->generated_at?->timestamp], absolute: false),
+                    "poster-{$video->language->value}.jpg",
+                ),
             'duration_ms' => $video->status === MediaStatus::Ready ? $video->duration_ms : null,
         ];
     }

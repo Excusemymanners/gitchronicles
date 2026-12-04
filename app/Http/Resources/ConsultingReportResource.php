@@ -9,6 +9,7 @@ use App\Enums\FindingSeverity;
 use App\Enums\ScanToolStatus;
 use App\Models\ConsultingFinding;
 use App\Models\ConsultingReport;
+use App\StaticSite\StaticExport;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Collection;
@@ -167,7 +168,7 @@ class ConsultingReportResource extends JsonResource
                 ->values()
                 ->all(),
             'code_statistics' => $this->code_statistics,
-            'download_url' => route('repositories.consulting.download', $this->repository, absolute: false),
+            'download_url' => StaticExport::fileUrl(route('repositories.consulting.download', $this->repository, absolute: false), "{$this->repository->name}-consulting-report.md"),
         ];
     }
 

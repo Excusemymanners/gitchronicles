@@ -6,6 +6,7 @@ use App\Enums\ConsultingStatus;
 use App\Enums\MediaStatus;
 use App\Enums\RepositoryStatus;
 use App\Jobs\CollectReadmePictures;
+use App\Jobs\PublishStaticSite;
 use App\Jobs\PushRepositoryBundle;
 use App\Models\Repository;
 use App\Models\SyncPublication;
@@ -23,8 +24,8 @@ use Throwable;
  * ends (FinishProcessing, the media renders, the consulting report, the README pictures: AppServiceProvider listens
  * to the queue's JobProcessed and JobFailed events) and when a repository's status becomes "failed". Each call asks
  * one question: is everything the public pages show finished? When it is, one UPDATE moves the publication from
- * "processing" to "pushing" (so only one caller wins) and PushRepositoryBundle is queued. When the processing failed, the
- * request is reported as failed with the stored message.
+ * "processing" to "pushing" (so only one caller wins) and PushRepositoryBundle is queued (PublishStaticSite when the public
+ * copy is the static site on Vercel). When the processing failed, the request is reported as failed with the stored message.
  */
 final class PublicationCoordinator
 {
@@ -86,7 +87,7 @@ final class PublicationCoordinator
         $won = SyncPublication::whereKey($publication->id)->where('state', 'processing')->update(['state' => 'pushing']);
 
         if ($won === 1) {
-            PushRepositoryBundle::dispatch($publication->id);
+            self::targetsVercel() ? PublishStaticSite::dispatch($publication->id) : PushRepositoryBundle::dispatch($publication->id);
         }
     }
 
@@ -108,6 +109,14 @@ final class PublicationCoordinator
     }
 
     /**
+     * Whether the public copy is the static site on Vercel (PUBLIC_TARGET=vercel) rather than the live server.
+     */
+    public static function targetsVercel(): bool
+    {
+        return config('gitchronicle.public_target') === 'vercel';
+    }
+
+    /**
      * The README pictures step has no row to ask: its end is remembered here (per commit), when the job ends.
      */
     private static function picturesKey(Repository $repository): string
@@ -122,7 +131,9 @@ final class PublicationCoordinator
         $publication->update(['state' => 'failed', 'error' => $message]);
 
         try {
-            $this->client->reportFailed($publication->remote_request_id, $message, $publication->claim_token);
+            self::targetsVercel()
+                ? app(IssueOutcome::class)->failed((int) $publication->remote_request_id, $message)
+                : $this->client->reportFailed($publication->remote_request_id, $message, $publication->claim_token);
         } catch (SyncFailed $exception) {
             Log::warning('Could not report a failed request to the public server.', ['request' => $publication->remote_request_id, 'message' => $exception->getMessage()]);
         }

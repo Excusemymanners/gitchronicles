@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Documentation\DocumentNavigation;
 use App\Models\Document;
+use App\StaticSite\StaticExport;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -38,10 +39,10 @@ class DocumentResource extends JsonResource
             'generated_at' => $this->generated_at?->toIso8601String(),
             'stale_reason' => $this->stale_reason,
             'download_url' => $this->slug === Document::README
-                ? route('repositories.docs.readme', $this->repository, absolute: false)
+                ? StaticExport::fileUrl(route('repositories.docs.readme', $this->repository, absolute: false), 'README.md')
                 : null,
             'download_zip_url' => $this->slug === Document::README
-                ? route('repositories.docs.readme.zip', $this->repository, absolute: false)
+                ? StaticExport::fileUrl(route('repositories.docs.readme.zip', $this->repository, absolute: false), "{$this->repository->name}-readme.zip")
                 : null,
         ];
     }

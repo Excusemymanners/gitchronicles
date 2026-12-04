@@ -7,6 +7,7 @@ import { useI18n } from '@/hooks/use-i18n';
 import RepositoryLayout from '@/layouts/repository-layout';
 import { shortSha } from '@/lib/format';
 import type { Completeness, RepositoryPageProps } from '@/types';
+import { isStaticSite } from '@/lib/static-site';
 
 /**
  * Pagina „Asistent”: aceeași conversație ca în bara de jos a spațiului de lucru (AssistantProvider),
@@ -138,7 +139,7 @@ function EmptyThread({ ask }: { ask: (question: string) => boolean }) {
                     ))}
                 </ul>
             )}
-            <p className="mt-5 text-sm text-ink-subtle">{t('assistant.readyText')}</p>
+            <p className="mt-5 text-sm text-ink-subtle">{isStaticSite() ? t('staticSite.assistant.freeQuestions') : t('assistant.readyText')}</p>
         </div>
     );
 }

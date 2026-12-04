@@ -6,6 +6,7 @@ use App\Documentation\DocumentNavigation;
 use App\Enums\ProcessingRunStatus;
 use App\Models\Document;
 use App\Models\Repository;
+use App\StaticSite\StaticExport;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -82,7 +83,7 @@ class RepositoryShowcaseResource extends JsonResource
         }
 
         return [
-            'download' => route('repositories.docs.readme', $this->resource, absolute: false),
+            'download' => StaticExport::fileUrl(route('repositories.docs.readme', $this->resource, absolute: false), 'README.md'),
             'size_bytes' => strlen($readme->markdown),
         ];
     }

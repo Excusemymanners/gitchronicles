@@ -7,6 +7,7 @@ import FlashMessage from '@/components/flash-message';
 import LanguageSwitch from '@/components/language-switch';
 import ThemeToggle from '@/components/theme-toggle';
 import { useI18n } from '@/hooks/use-i18n';
+import { isStaticSite } from '@/lib/static-site';
 
 type Props = {
     children: ReactNode;
@@ -32,6 +33,8 @@ export default function AppLayout({ children }: Props) {
     const { props, url } = usePage();
     const { auth, registration_open, request_mode } = props;
     const { t } = useI18n();
+    // The static copy on Vercel has no accounts and no Discover page (lib/static-site.ts).
+    const isStatic = isStaticSite();
 
     // „Sari la conținut” mută focusul pe conținut fără să schimbe adresa paginii.
     const mainRef = useRef<HTMLElement>(null);
@@ -63,9 +66,11 @@ export default function AppLayout({ children }: Props) {
 
                     <nav aria-label={t('nav.main')} className="flex items-center gap-1 text-sm">
                         {/* Clasamentul „Descoperă” e public, așa că apare pentru toată lumea. */}
-                        <Link href="/discover" aria-current={url.startsWith('/discover') ? 'page' : undefined} className={navLinkClasses}>
-                            {t('nav.discover')}
-                        </Link>
+                        {!isStatic && (
+                            <Link href="/discover" aria-current={url.startsWith('/discover') ? 'page' : undefined} className={navLinkClasses}>
+                                {t('nav.discover')}
+                            </Link>
+                        )}
                         {request_mode && auth.user?.is_admin && (
                             <Link href="/admin/requests" aria-current={url.startsWith('/admin/requests') ? 'page' : undefined} className={navLinkClasses}>
                                 {t('nav.requests')}
@@ -79,7 +84,7 @@ export default function AppLayout({ children }: Props) {
                                     {t('nav.logOut')}
                                 </Link>
                             </>
-                        ) : (
+                        ) : isStatic ? null : (
                             <>
                                 {/* Pe telefon bara e îngustă: „Autentificare” se scurtează la „Intră” (în engleză rămâne „Log in”). */}
                                 <Link href="/login" aria-current={url.startsWith('/login') ? 'page' : undefined} className={navLinkClasses}>

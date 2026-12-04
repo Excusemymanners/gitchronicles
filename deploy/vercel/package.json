@@ -1,0 +1,5 @@
+{
+    "private": true,
+    "type": "commonjs",
+    "description": "The Vercel function of the static GitChronicle site and its local stand-in. Plain Node, no dependencies."
+}

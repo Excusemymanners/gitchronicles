@@ -3,6 +3,7 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import type { ComponentType, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { loadCurrentDictionary } from '@/lib/i18n';
+import { installStaticNavigation, isStaticSite, staticInitialPage } from '@/lib/static-site';
 
 /**
  * Spațiul de lucru al unui repository (cuprins, asistent, Markdown) se aduce doar pentru paginile „repositories/…”,
@@ -12,7 +13,14 @@ let workspaceLayout: ComponentType<{ children: ReactNode }> | null = null;
 
 const appName = import.meta.env.VITE_APP_NAME || 'GitChronicle';
 
+// The static copy on Vercel has no server: every visit is a full page load (lib/static-site.ts).
+if (isStaticSite()) {
+    installStaticNavigation();
+}
+
 createInertiaApp({
+    // On the static site, the page object with the chosen language merged in; elsewhere Inertia reads it itself.
+    page: staticInitialPage(),
     title: (title) => (title ? `${title} - ${appName}` : appName),
     resolve: async (name) => {
         // Dicționarul limbii alese se aduce în paralel cu pagina; textele se caută sincron, deci îl așteptăm aici.

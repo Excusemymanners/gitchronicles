@@ -3,6 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Support\Role;
+use App\Sync\GitHubIssues;
+use App\Sync\IssueRequests;
+use App\Sync\PublicationCoordinator;
 use App\Sync\PullRequests;
 use App\Sync\SyncClient;
 use App\Sync\SyncFailed;
@@ -11,7 +14,8 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 /**
- * Worker only: take the repository requests of the public server and start processing them.
+ * Worker only: take the repository requests of the public server and start processing them. With PUBLIC_TARGET=vercel
+ * the requests are Issues of the owner's private requests repository instead (IssueRequests).
  *
  *     php artisan public:pull
  *
@@ -30,6 +34,10 @@ class PublicPull extends Command
             return self::SUCCESS;
         }
 
+        if (PublicationCoordinator::targetsVercel()) {
+            return $this->pullIssues(app(GitHubIssues::class), app(IssueRequests::class));
+        }
+
         if (! $client->isConfigured()) {
             $this->components->warn('SYNC_SERVER_URL and SYNC_TOKEN are not set: nothing to pull.');
 
@@ -45,6 +53,30 @@ class PublicPull extends Command
         }
 
         $this->components->info("Claimed {$result['claimed']} request(s), queued {$result['retried']} upload(s) again.");
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * PUBLIC_TARGET=vercel: the requests are Issues of the owner's private requests repository (IssueRequests).
+     */
+    private function pullIssues(GitHubIssues $issues, IssueRequests $requests): int
+    {
+        if (! $issues->isConfigured()) {
+            $this->components->warn('GITHUB_REQUESTS_REPO and GITHUB_REQUESTS_TOKEN are not set: nothing to pull.');
+
+            return self::SUCCESS;
+        }
+
+        try {
+            $result = $requests->run();
+        } catch (SyncFailed $exception) {
+            $this->components->error($exception->getMessage());
+
+            return self::FAILURE;
+        }
+
+        $this->components->info("Claimed {$result['claimed']} request(s), took back {$result['released']} forgotten claim(s), queued {$result['retried']} publication(s) again.");
 
         return self::SUCCESS;
     }
