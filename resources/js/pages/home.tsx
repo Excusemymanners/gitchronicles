@@ -116,7 +116,7 @@ export default function Home({ repositories }: Props) {
                             </Button>
                         </div>
                     ) : (
-                        <ul className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                        <ul className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                             {repositories.map((repository) => (
                                 <RepositoryCard key={repository.id} repository={repository} />
                             ))}
