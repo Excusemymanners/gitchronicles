@@ -3,6 +3,7 @@
 namespace App\Diagrams;
 
 use App\Analysis\EvidencePhase;
+use App\Models\CodeLink;
 use App\Models\CodeSymbol;
 use App\Models\FileImport;
 use App\Models\Module;
@@ -25,7 +26,7 @@ final class CodeOverview
      */
     public const CODE_LANGUAGES = [
         'PHP', 'JavaScript', 'TypeScript', 'Python', 'Go', 'Java', 'Blade', 'Vue', 'Svelte', 'HTML',
-        'CSS', 'SCSS', 'Less', 'SQL', 'Shell', 'Perl', 'Ruby', 'Rust', 'C', 'C++', 'C#', 'Kotlin', 'Swift',
+        'CSS', 'SCSS', 'Less', 'SQL', 'Shell', 'Perl', 'Ruby', 'Rust', 'C', 'C++', 'C#', 'Kotlin', 'Swift', 'Dart',
     ];
 
     /**
@@ -272,10 +273,10 @@ final class CodeOverview
         $symbols = CodeSymbol::query()
             ->join('repository_files', 'repository_files.id', '=', 'code_symbols.repository_file_id')
             ->whereIn('repository_files.module_id', $modules->pluck('id'))
-            ->whereIn('code_symbols.kind', ['class', 'trait', 'enum', 'interface', 'function'])
+            ->whereIn('code_symbols.kind', ['class', 'struct', 'record', 'trait', 'enum', 'interface', 'function'])
             ->get(['repository_files.module_id', 'code_symbols.kind', 'code_symbols.name', 'code_symbols.start_line', 'code_symbols.end_line']);
 
-        $rank = ['class' => 0, 'trait' => 0, 'enum' => 0, 'function' => 1, 'interface' => 2];
+        $rank = ['class' => 0, 'struct' => 0, 'record' => 0, 'trait' => 0, 'enum' => 0, 'function' => 1, 'interface' => 2];
 
         return $symbols
             ->filter(fn (CodeSymbol $symbol): bool => $symbol->kind !== 'function' || preg_match('/\A\p{Lu}/u', $symbol->name) === 1)
@@ -314,7 +315,9 @@ final class CodeOverview
 
     /**
      * The imports between the given files (see applicationFiles()), strongest first: one entry for each
-     * pair of different files, its weight is the number of imports of the first that point to the second.
+     * pair of different files, its weight is the number of imports of the first that point to the second,
+     * plus the classes of the second that the first uses without an import ("reference" links: C# classes of
+     * one namespace, Swift files of one module), so a project of one folder still shows how its files connect.
      *
      * @param  Collection<int, Module>  $files
      * @return list<array{from: int, to: int, weight: int}>
@@ -332,6 +335,17 @@ final class CodeOverview
             ->get(['repository_file_id', 'target_file_id'])
             ->each(function (FileImport $import) use (&$weights): void {
                 $key = $import->repository_file_id.':'.$import->target_file_id;
+                $weights[$key] = ($weights[$key] ?? 0) + 1;
+            });
+
+        CodeLink::query()
+            ->whereBelongsTo($repository)
+            ->where('kind', 'reference')
+            ->whereIn('repository_file_id', $paths->keys())
+            ->whereIn('target_file_id', $paths->keys())
+            ->get(['repository_file_id', 'target_file_id'])
+            ->each(function (CodeLink $link) use (&$weights): void {
+                $key = $link->repository_file_id.':'.$link->target_file_id;
                 $weights[$key] = ($weights[$key] ?? 0) + 1;
             });
 

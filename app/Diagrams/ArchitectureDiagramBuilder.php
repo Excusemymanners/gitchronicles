@@ -747,9 +747,9 @@ final class ArchitectureDiagramBuilder
 
         return $this->diagram(DiagramType::Component, $chart, [
             'title' => 'Dependency map',
-            'caption' => 'The '.$this->countLabel($shown->count(), 'file', 'files').' with the most imports'
+            'caption' => 'The '.$this->countLabel($shown->count(), 'file', 'files').' with the most links'
                 .($leftOut > 0 ? ' ('.$this->countLabel($leftOut, 'other linked file is', 'other linked files are').' left out)' : '')
-                .'; an arrow points from the importing file to the imported one, with the number of imports.',
+                .'; an arrow points from a file to the file it imports or whose class it uses, with the number of links.',
             'level' => 'files',
             'omitted_modules' => $leftOut,
             'unconnected' => $unconnected,

@@ -5,6 +5,7 @@ namespace App\Analysis;
 use App\Documentation\CloneFiles;
 use App\Exceptions\RepositoryProcessingException;
 use App\Git\Git;
+use App\Models\ClassRelation;
 use App\Models\CodeLink;
 use App\Models\CodeSymbol;
 use App\Models\FileImport;
@@ -279,6 +280,7 @@ final class RepositoryAnalyzer
         ModuleDependency::whereBelongsTo($repository)->delete();
         FileImport::whereBelongsTo($repository)->delete();
         CodeLink::whereBelongsTo($repository)->delete();
+        ClassRelation::whereBelongsTo($repository)->delete();
 
         $moduleIds = $this->saveModules($repository, $analyzedFiles, $moduleOfFile);
         [$fileIds, $changedPaths] = $this->saveFiles($repository, $filesToAnalyze, $analyzedFiles, $moduleOfFile, $moduleIds);
@@ -286,6 +288,7 @@ final class RepositoryAnalyzer
         $this->deleteMissing(Module::class, $repository->modules()->pluck('id', 'path')->all(), $moduleIds);
         $this->saveSymbols($repository, $analyzedFiles, $fileIds, $replaceEverySymbol ? null : $changedPaths);
         $this->saveImports($repository, $analyzedFiles, $fileIds);
+        $this->saveClassRelations($repository, $analyzedFiles, $fileIds);
         $this->saveModuleDependencies($repository, $analyzedFiles, $moduleOfFile, $moduleIds);
         $this->saveCodeLinks($repository, $analyzedFiles, $fileIds);
 
@@ -457,6 +460,38 @@ final class RepositoryAnalyzer
     }
 
     /**
+     * Save how the classes fit together (the "relations" of the analyzer: bases, created and used types, public
+     * methods), as written; ClassGraph resolves the names when they are read. Like the imports they are all
+     * written again at every analysis (save() deleted the old ones).
+     *
+     * @param  list<array{path: string, relations?: list<array{class: string, kind: string, name: string, line: int}>}>  $analyzedFiles
+     * @param  array<string, int>  $fileIds
+     */
+    private function saveClassRelations(Repository $repository, array $analyzedFiles, array $fileIds): void
+    {
+        $rows = [];
+
+        foreach ($analyzedFiles as $file) {
+            foreach ($file['relations'] ?? [] as $relation) {
+                if (! in_array($relation['kind'], ClassRelation::KINDS, true)) {
+                    continue;
+                }
+
+                $rows[] = [
+                    'repository_id' => $repository->id,
+                    'repository_file_id' => $fileIds[$file['path']],
+                    'class_name' => mb_substr($relation['class'], 0, 255),
+                    'kind' => $relation['kind'],
+                    'name' => mb_substr($relation['name'], 0, 255),
+                    'line' => max(1, (int) $relation['line']),
+                ];
+            }
+        }
+
+        $this->insertInChunks(ClassRelation::class, $rows);
+    }
+
+    /**
      * Save the dependency graph: module A depends on module B when a file of A imports a file of B.
      * The weight is the number of such imports. Imports inside the same module are not dependencies.
      *
@@ -511,9 +546,13 @@ final class RepositoryAnalyzer
             'imports' => $file->imports->map(fn (FileImport $import): array => ['raw' => $import->target, 'resolved_path' => $import->targetFile?->path, 'external' => $import->is_external])->all(),
         ])->all();
 
-        return DB::transaction(function () use ($repository, $analyzedFiles, $files): int {
+        // The models are let go before the scan: with the class graph, a big repository would not fit in memory.
+        $fileIds = $files->pluck('id', 'path')->all();
+        unset($files);
+
+        return DB::transaction(function () use ($repository, $analyzedFiles, $fileIds): int {
             CodeLink::whereBelongsTo($repository)->delete();
-            $this->saveCodeLinks($repository, $analyzedFiles, $files->pluck('id', 'path')->all());
+            $this->saveCodeLinks($repository, $analyzedFiles, $fileIds);
 
             return $repository->codeLinks()->count();
         });
@@ -548,6 +587,57 @@ final class RepositoryAnalyzer
         }
 
         $this->insertInChunks(CodeLink::class, $rows);
+        $this->insertInChunks(CodeLink::class, $this->classReferenceLinks($repository));
+    }
+
+    /**
+     * A class that uses a class of another file is a link between the two files, even without an import line:
+     * C# classes of one namespace, Swift files of one module, Kotlin and Java files of one package see each other
+     * without importing anything. One "reference" link per pair of files that no import or other link connects
+     * yet, at the first line where the class is named, so the layers and components see these dependencies too.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function classReferenceLinks(Repository $repository): array
+    {
+        $graph = app(ClassGraph::class)->build($repository);
+        $connected = [];
+
+        // Plain rows, not models: a big repository has tens of thousands of imports.
+        foreach ([FileImport::class, CodeLink::class] as $model) {
+            foreach ($model::whereBelongsTo($repository)->whereNotNull('target_file_id')->toBase()->lazyById(2000, 'id') as $link) {
+                $connected[$link->repository_file_id.'>'.$link->target_file_id] = true;
+            }
+        }
+
+        $clone = new CloneFiles($repository);
+        $sourceLines = [];
+        $rows = [];
+
+        foreach ($graph['relations'] as $relation) {
+            $targetFile = $graph['classes'][$relation['to']]['file_id'];
+            $pair = $relation['file_id'].'>'.$targetFile;
+
+            if ($relation['file_id'] === $targetFile || isset($connected[$pair])) {
+                continue;
+            }
+
+            $connected[$pair] = true;
+            $sourceLines[$relation['path']] ??= preg_split('/\R/', (string) $clone->read($relation['path'])) ?: [];
+            $excerpt = trim((string) ($sourceLines[$relation['path']][$relation['line'] - 1] ?? ''));
+
+            $rows[] = [
+                'repository_id' => $repository->id,
+                'repository_file_id' => $relation['file_id'],
+                'line' => $relation['line'],
+                'kind' => 'reference',
+                'target_file_id' => $targetFile,
+                'target' => null,
+                'excerpt' => mb_substr($excerpt !== '' ? $excerpt : $graph['classes'][$relation['to']]['name'], 0, 160),
+            ];
+        }
+
+        return $rows;
     }
 
     /**

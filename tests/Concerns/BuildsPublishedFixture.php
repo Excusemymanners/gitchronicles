@@ -2,6 +2,7 @@
 
 namespace Tests\Concerns;
 
+use App\Models\ClassRelation;
 use App\Models\CodeChunk;
 use App\Models\CodeLink;
 use App\Models\CodeSymbol;
@@ -48,6 +49,7 @@ trait BuildsPublishedFixture
         FileImport::factory()->create(['repository_id' => $repository->id, 'repository_file_id' => $controller->id, 'target' => 'app/Core/Kernel.php', 'target_file_id' => $kernel->id, 'is_external' => false]);
         ModuleDependency::factory()->create(['repository_id' => $repository->id, 'from_module_id' => $web->id, 'to_module_id' => $core->id, 'weight' => 3]);
         CodeLink::factory()->create(['repository_id' => $repository->id, 'repository_file_id' => $controller->id, 'target_file_id' => $kernel->id, 'kind' => 'route', 'line' => 12, 'target' => 'Kernel', 'excerpt' => 'Route::get(Kernel)']);
+        ClassRelation::factory()->create(['repository_id' => $repository->id, 'repository_file_id' => $controller->id, 'class_name' => 'HomeController', 'kind' => 'uses', 'name' => 'Kernel', 'line' => 12]);
         CodeChunk::factory()->create(['repository_id' => $repository->id, 'repository_file_id' => $kernel->id, 'start_line' => 1, 'end_line' => 20, 'symbol_name' => 'Kernel', 'content' => 'class Kernel handles the checkout of the shop basket']);
 
         $commit = Commit::factory()->for($repository)->create(['sha' => str_repeat('b', 40), 'subject' => 'Add the checkout', 'authored_at' => now()->subDay()]);

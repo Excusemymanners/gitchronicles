@@ -132,6 +132,16 @@ class Repository extends Model
     }
 
     /**
+     * How the classes fit together, as the code analyzer read it (resolved by App\Analysis\ClassGraph).
+     *
+     * @return HasMany<ClassRelation, $this>
+     */
+    public function classRelations(): HasMany
+    {
+        return $this->hasMany(ClassRelation::class);
+    }
+
+    /**
      * The commits imported from the clone's git history (ImportCommits).
      *
      * @return HasMany<Commit, $this>

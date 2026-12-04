@@ -53,7 +53,18 @@ class DiagramResource extends JsonResource
             // The programs and services found only in build, packaging and release files (context view).
             'build_tools' => $meta['build_tools'] ?? [],
             'parts' => $this->parts($meta['parts'] ?? []),
-            'steps' => $this->type === DiagramType::Overview ? $this->arrows($meta['evidence'] ?? []) : $this->steps($meta),
+            'steps' => match ($this->type) {
+                DiagramType::Overview => $this->arrows($meta['evidence'] ?? [], 1),
+                // A usage action has two places: where it is declared and its handler.
+                DiagramType::Classes, DiagramType::Usage => $this->arrows($meta['evidence'] ?? [], 2),
+                default => $this->steps($meta),
+            },
+            // The class and usage views: the question the picture answers, and every class box with its place.
+            'question' => $meta['question'] ?? null,
+            'classes' => array_map(fn (array $class): array => [
+                ...$class,
+                'url' => $this->fileUrl($class['path'], $class['line']),
+            ], $meta['classes'] ?? []),
         ];
     }
 
@@ -89,7 +100,7 @@ class DiagramResource extends JsonResource
      * @param  list<array<string, mixed>>  $arrows
      * @return list<array<string, mixed>>
      */
-    private function arrows(array $arrows): array
+    private function arrows(array $arrows, int $examples): array
     {
         return array_map(fn (array $arrow): array => [
             'from' => $arrow['from'],
@@ -103,7 +114,7 @@ class DiagramResource extends JsonResource
                 'line' => $example['line'] ?? null,
                 'excerpt' => $example['excerpt'] ?? null,
                 'url' => $this->fileUrl($example['from'], $example['line'] ?? null),
-            ], array_slice($arrow['examples'] ?? [], 0, 1)),
+            ], array_slice($arrow['examples'] ?? [], 0, $examples)),
         ], $arrows);
     }
 

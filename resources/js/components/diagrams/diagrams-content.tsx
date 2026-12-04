@@ -4,11 +4,12 @@ import type { ReactNode, RefObject } from 'react';
 import DiagramLegend from '@/components/diagrams/diagram-legend';
 import DiagramMeaning from '@/components/diagrams/diagram-meaning';
 import MermaidDiagram from '@/components/diagrams/mermaid-diagram';
+import { StepList } from '@/components/diagrams/step-list';
+import { ClassViews, UsageView } from '@/components/diagrams/class-usage-views';
 import TechnologyList from '@/components/diagrams/technology-list';
-import type { Diagram, DiagramPart, DiagramSet, DiagramStep, StepCode } from '@/components/diagrams/types';
+import type { Diagram, DiagramPart, DiagramSet } from '@/components/diagrams/types';
 import { useI18n } from '@/hooks/use-i18n';
 import type { TranslationKey } from '@/lang';
-import { ExternalLinkIcon } from '@/components/icons';
 import { formatNumber, shortSha } from '@/lib/format';
 import { translate } from '@/lib/i18n';
 
@@ -133,14 +134,16 @@ export default function DiagramsContent({ diagrams, repositoryId }: Props) {
     const { t, rich } = useI18n();
     const rootRef = useRef<HTMLDivElement>(null);
     const docsBase = `/repositories/${repositoryId}/docs`;
-    const { overview, flows, layers, container, component, context } = diagrams;
+    const { overview, flows, layers, container, component, context, classes, usage, missing } = diagrams;
     // A view that says nothing is not saved; once anything is drawn, its place says so in one sentence.
-    const hasDiagrams = Boolean(overview || flows.length > 0 || layers || container || component || context);
+    const hasDiagrams = Boolean(overview || flows.length > 0 || layers || container || component || context || classes.length > 0 || usage);
 
     const sections = [
         overview && { id: 'cum-functioneaza', label: t('diagrams.explain.nav.how') },
         flows.length > 0 && { id: 'ce-se-intampla', label: t('diagrams.explain.nav.what') },
+        hasDiagrams && { id: 'utilizare', label: t('diagrams.explain.nav.usage') },
         hasDiagrams && { id: 'cu-ce-comunica', label: t('diagrams.explain.nav.talks') },
+        hasDiagrams && { id: 'clase', label: t('diagrams.explain.nav.classes') },
         (component || layers) && { id: 'dependente', label: t('diagrams.explain.nav.depends') },
     ].filter((section): section is { id: string; label: string } => Boolean(section));
 
@@ -158,7 +161,7 @@ export default function DiagramsContent({ diagrams, repositoryId }: Props) {
         );
     }
 
-    const sourceSha = (overview ?? layers ?? container ?? component ?? context ?? flows[0])?.source_sha ?? null;
+    const sourceSha = (overview ?? layers ?? container ?? component ?? context ?? usage ?? classes[0] ?? flows[0])?.source_sha ?? null;
 
     return (
         <div ref={rootRef} className="flex flex-col gap-12">
@@ -207,6 +210,12 @@ export default function DiagramsContent({ diagrams, repositoryId }: Props) {
             )}
 
             {hasDiagrams && (
+                <DiagramSection id="utilizare" title={t('diagrams.explain.questions.usage')} description={t('diagrams.explain.hints.usage')}>
+                    <UsageView diagram={usage} missing={missing} />
+                </DiagramSection>
+            )}
+
+            {hasDiagrams && (
                 <DiagramSection id="cu-ce-comunica" title={t('diagrams.explain.questions.talks')} description={t('diagrams.explain.hints.talks')}>
                     <div className="flex flex-col gap-3">
                         <h3 className="font-display text-lg font-semibold text-ink">{t('diagrams.content.titles.context')}</h3>
@@ -240,6 +249,12 @@ export default function DiagramsContent({ diagrams, repositoryId }: Props) {
                             )}
                         </div>
                     )}
+                </DiagramSection>
+            )}
+
+            {hasDiagrams && (
+                <DiagramSection id="clase" title={t('diagrams.explain.questions.classes')} description={t('diagrams.explain.hints.classes')}>
+                    <ClassViews diagrams={classes} missing={missing} />
                 </DiagramSection>
             )}
 
@@ -356,91 +371,6 @@ function SystemMapView({ diagram, docsBase }: { diagram: Diagram; docsBase: stri
             <PartList parts={diagram.parts} docsBase={docsBase} activeNode={activeNode} onActive={setActiveNode} />
             <DiagramMeaning diagram={diagram} docsBase={docsBase} activeNode={activeNode} />
         </>
-    );
-}
-
-type StepListProps = {
-    title: string;
-    /** Every step, so an item keeps its index in the diagram's list. */
-    steps: DiagramStep[];
-    shown: DiagramStep[];
-    activeNode: string | null;
-    activeStep: number | null;
-    onActive: (index: number | null) => void;
-    /** Two columns on a wide screen (a list under the diagram rather than beside it). */
-    columns?: boolean;
-};
-
-/** A list of steps beside a diagram: "1. Web app → Background jobs: starts processing", with the code behind it. */
-function StepList({ title, steps, shown, activeNode, activeStep, onActive, columns = false }: StepListProps) {
-    const { t } = useI18n();
-
-    return (
-        <div>
-            <h3 className="text-small font-medium text-ink-subtle">{title}</h3>
-            <ol className={`mt-2 grid gap-1 ${columns ? 'lg:grid-flow-col lg:grid-cols-2' : ''}`} style={columns ? { gridTemplateRows: `repeat(${Math.ceil(shown.length / 2)}, auto)` } : undefined}>
-                {shown.map((item) => {
-                    const index = steps.indexOf(item);
-                    const isLit = activeStep === index || (activeNode !== null && (item.from === activeNode || item.to === activeNode));
-
-                    return (
-                        <li
-                            key={`${item.from}>${item.to}>${index}`}
-                            tabIndex={0}
-                            onPointerEnter={() => onActive(index)}
-                            onPointerLeave={() => onActive(null)}
-                            onFocus={() => onActive(index)}
-                            onBlur={() => onActive(null)}
-                            data-highlighted={isLit ? 'true' : undefined}
-                            className={`flex gap-2.5 rounded-md px-2 py-1.5 text-sm data-[highlighted=true]:bg-accent-soft ${focusRing}`}
-                        >
-                            {item.step !== null ? (
-                                <span className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-accent text-[0.6875rem] font-semibold text-on-accent tabular-nums">{item.step}</span>
-                            ) : (
-                                <span aria-hidden="true" className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center text-ink-subtle">
-                                    →
-                                </span>
-                            )}
-                            <span className="min-w-0">
-                                <span className="text-ink">
-                                    <span className="font-medium">{item.from_label}</span> → <span className="font-medium">{item.to_label}</span>: {item.text}
-                                    {item.type === 'response' && <span className="text-ink-subtle"> ({t('diagrams.explain.answer')})</span>}
-                                </span>
-                                {item.code.map((code) => (
-                                    <span key={`${code.path}:${code.line}`} className="mt-0.5 block text-xs text-ink-subtle">
-                                        <CodeLink code={code} />
-                                        {code.excerpt && <span className="block break-words">{code.excerpt}</span>}
-                                    </span>
-                                ))}
-                            </span>
-                        </li>
-                    );
-                })}
-            </ol>
-        </div>
-    );
-}
-
-/** A file and line of the code, linked to GitHub when the commit is known. */
-function CodeLink({ code }: { code: StepCode }) {
-    const { t } = useI18n();
-    const text = (
-        <span className="font-mono break-all">
-            {code.path}
-            {code.line !== null && `:${code.line}`}
-        </span>
-    );
-
-    if (!code.url) {
-        return text;
-    }
-
-    return (
-        <a href={code.url} target="_blank" rel="noopener noreferrer" className={`inline-flex items-baseline gap-1 rounded-sm text-ink-muted hover:text-accent ${focusRing}`}>
-            {text}
-            <ExternalLinkIcon className="size-3 shrink-0 self-center" />
-            <span className="sr-only"> {t('diagrams.content.onGitHub')}</span>
-        </a>
     );
 }
 

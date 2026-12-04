@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { useI18n } from '@/hooks/use-i18n';
 import RegenerateButton from '@/components/repository/regenerate-button';
+import { staticSite } from '@/lib/static-site';
 import type { RepositoryPageProps } from '@/types';
 
 type Props = {
@@ -31,7 +32,8 @@ export default function ChapterEmptyState({ title, children, offerRegenerate = f
 
 /**
  * „Regenerează tot” pentru un utilizator autentificat; un vizitator e invitat să intre în cont.
- * Cât timp repository-ul se procesează nu apare nimic: rularea e deja în curs.
+ * Cât timp repository-ul se procesează nu apare nimic: rularea e deja în curs. Pe copia statică publică nu
+ * există server: nici cont, nici procesare, deci nu se oferă nimic.
  */
 export function RegenerateOffer({ className = '' }: { className?: string }) {
     const { t, rich } = useI18n();
@@ -46,7 +48,7 @@ export function RegenerateOffer({ className = '' }: { className?: string }) {
         );
     }
 
-    if (auth.user || repository.is_processing) {
+    if (auth.user || repository.is_processing || staticSite() !== null) {
         return null;
     }
 

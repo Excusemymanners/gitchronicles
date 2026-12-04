@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Repository;
 
+use App\Analysis\ClassGraph;
+use App\Diagrams\CodeOverview;
 use App\Diagrams\DiagramHistory;
 use App\Diagrams\Flowchart;
 use App\Enums\DiagramType;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\DiagramResource;
 use App\Incremental\ProcessedCommits;
+use App\Models\CodeSymbol;
 use App\Models\Diagram;
 use App\Models\DiagramVersion;
 use App\Models\ProcessingRun;
@@ -49,7 +52,7 @@ class DiagramsController extends Controller
             : $this->diagramsAt($repository, $history->at($repository, $chosenRun));
 
         return $this->renderRepositoryPage($request, $repository, 'repositories/diagrams', [
-            'diagrams' => fn (): array => $this->grouped($diagrams()),
+            'diagrams' => fn (): array => [...$this->grouped($diagrams()), 'missing' => $this->whyMissing($repository, $diagrams())],
             'time_travel' => fn (): array => [
                 'commits' => $commits->of($repository),
                 'selected' => $chosenRun?->to_sha,
@@ -63,7 +66,7 @@ class DiagramsController extends Controller
      * then one entry per architecture view (null when that view has no data or says nothing).
      *
      * @param  Collection<int, Diagram>  $diagrams
-     * @return array{overview: array<string, mixed>|null, flows: list<array<string, mixed>>, layers: array<string, mixed>|null, container: array<string, mixed>|null, component: array<string, mixed>|null, context: array<string, mixed>|null}
+     * @return array{overview: array<string, mixed>|null, flows: list<array<string, mixed>>, layers: array<string, mixed>|null, container: array<string, mixed>|null, component: array<string, mixed>|null, context: array<string, mixed>|null, classes: list<array<string, mixed>>, usage: array<string, mixed>|null}
      */
     private function grouped(Collection $diagrams): array
     {
@@ -83,7 +86,53 @@ class DiagramsController extends Controller
             'container' => $view(DiagramType::Container),
             'component' => $view(DiagramType::Component),
             'context' => $view(DiagramType::Context),
+            'classes' => DiagramResource::collection($diagrams->where('type', DiagramType::Classes)->values())->resolve(),
+            'usage' => $view(DiagramType::Usage),
         ];
+    }
+
+    /**
+     * Why the class and usage views are missing, as a code the page turns into one sentence (null = drawn):
+     *
+     * - "no_code": the repository has no code files (only a README, configuration, pictures);
+     * - "no_classes": its code has no classes (shell scripts, C functions, plain JavaScript); "languages" says which;
+     * - "unconnected": it has classes, but none of them uses another one;
+     * - "nothing_found": no web address, command, screen or exported function shows how it is used;
+     * - "not_generated": it was analyzed before these views existed (no class facts saved): a full run draws them.
+     *
+     * @param  Collection<int, Diagram>  $diagrams
+     * @return array{classes: string|null, usage: string|null, languages: list<string>}
+     */
+    private function whyMissing(Repository $repository, Collection $diagrams): array
+    {
+        $hasClasses = $diagrams->contains(fn (Diagram $diagram): bool => $diagram->type === DiagramType::Classes);
+        $hasUsage = $diagrams->contains(fn (Diagram $diagram): bool => $diagram->type === DiagramType::Usage);
+
+        if ($hasClasses && $hasUsage) {
+            return ['classes' => null, 'usage' => null, 'languages' => []];
+        }
+
+        $languages = $repository->files()->whereIn('language', CodeOverview::CODE_LANGUAGES)
+            ->selectRaw('language, count(*) as total')->groupBy('language')->orderByDesc('total')->limit(3)->pluck('language')->all();
+        $classCount = CodeSymbol::where('repository_id', $repository->id)->whereIn('kind', ClassGraph::CLASS_KINDS)->count();
+        $isOldAnalysis = $classCount > 0 && ! $repository->classRelations()->exists();
+
+        $classes = match (true) {
+            $hasClasses => null,
+            $languages === [] => 'no_code',
+            $isOldAnalysis => 'not_generated',
+            $classCount === 0 => 'no_classes',
+            default => 'unconnected',
+        };
+
+        $usage = match (true) {
+            $hasUsage => null,
+            $languages === [] && ! $repository->files()->where('path', 'like', 'README%')->exists() => 'no_code',
+            $isOldAnalysis => 'not_generated',
+            default => 'nothing_found',
+        };
+
+        return ['classes' => $classes, 'usage' => $usage, 'languages' => $languages];
     }
 
     /**

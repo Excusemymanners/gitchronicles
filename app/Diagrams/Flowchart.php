@@ -187,8 +187,10 @@ final class Flowchart
         // "a --> b", "a -->|\"uses\"| b", and a box defined on the same line: a["A"] --> b["B"].
         preg_match_all('/^\s*([A-Za-z0-9_]+)(?:\[[^\]]*\]|\([^)]*\)|@\{[^}]*\})?\s*(?:-->|-\.->|==>)(?:\|[^|]*\|)?\s*([A-Za-z0-9_]+)/m', $mermaid, $arrows, PREG_SET_ORDER);
         preg_match_all('/^\s*([A-Za-z0-9_]+)\s*(?:-->>|->>|--x|-x|--\)|-\))[+-]?\s*([A-Za-z0-9_]+)\s*:/m', $mermaid, $messages, PREG_SET_ORDER);
+        // A class diagram: "c1 --|> c2 : extends", "c1 ..> c2 : uses".
+        preg_match_all('/^\s*([A-Za-z0-9_]+)\s+(?:--\|>|\.\.\|>|-->|\.\.>)\s+([A-Za-z0-9_]+)\s*:/m', $mermaid, $relations, PREG_SET_ORDER);
 
-        foreach ([...$arrows, ...$messages] as [, $from, $to]) {
+        foreach ([...$arrows, ...$messages, ...$relations] as [, $from, $to]) {
             if ($from !== $to) {
                 return true;
             }

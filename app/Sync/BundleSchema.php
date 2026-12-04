@@ -35,6 +35,7 @@ final class BundleSchema
         'file_imports' => ['scope' => 'repository', 'parents' => ['repository_file_id' => 'repository_files', 'target_file_id' => 'repository_files']],
         'module_dependencies' => ['scope' => 'repository', 'parents' => ['from_module_id' => 'modules', 'to_module_id' => 'modules']],
         'code_links' => ['scope' => 'repository', 'parents' => ['repository_file_id' => 'repository_files', 'target_file_id' => 'repository_files']],
+        'class_relations' => ['scope' => 'repository', 'parents' => ['repository_file_id' => 'repository_files']],
         'commits' => ['scope' => 'repository'],
         'commit_files' => ['scope' => 'via:commit_id:commits', 'parents' => ['commit_id' => 'commits']],
         'documents' => ['scope' => 'repository', 'parents' => ['module_id' => 'modules'], 'rewrite' => ['markdown']],

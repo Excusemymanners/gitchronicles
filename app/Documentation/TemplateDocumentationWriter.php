@@ -75,6 +75,8 @@ final class TemplateDocumentationWriter implements DocumentationWriter
         'method' => 'method',
         'type' => 'type',
         'struct' => 'struct',
+        'record' => 'record',
+        'module' => 'module',
     ];
 
     /**

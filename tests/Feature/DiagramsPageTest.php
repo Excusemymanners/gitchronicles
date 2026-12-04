@@ -164,7 +164,11 @@ class DiagramsPageTest extends TestCase
         $response = $this->get("/repositories/{$repository->id}/diagrams");
 
         $response->assertInertia(fn (Assert $page) => $page
-            ->where('diagrams', ['overview' => null, 'flows' => [], 'layers' => null, 'container' => null, 'component' => null, 'context' => null])
+            ->where('diagrams', [
+                'overview' => null, 'flows' => [], 'layers' => null, 'container' => null, 'component' => null, 'context' => null,
+                'classes' => [], 'usage' => null,
+                'missing' => ['classes' => 'no_code', 'usage' => 'no_code', 'languages' => []],
+            ])
         );
     }
 

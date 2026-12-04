@@ -26,4 +26,10 @@ enum DiagramType: string
 
     /** „Cum funcționează”: one main flow of the application, explained by Claude. */
     case Flow = 'flow';
+
+    /** The core classes and how they fit together (ClassDiagramBuilder); several per repository, by key. */
+    case Classes = 'classes';
+
+    /** Who uses the project, what they can do and the code that answers (UsageDiagramBuilder). */
+    case Usage = 'usage';
 }

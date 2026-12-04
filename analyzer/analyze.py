@@ -1,9 +1,11 @@
 """GitChronicle code analyzer: reads the files of a cloned repository with tree-sitter.
 
 For every file it reports the language, the number of lines and, for PHP, JavaScript,
-TypeScript, Python, Go, Java, Shell and Rust, the symbols (classes, functions, ...) and the imports,
-each import resolved to a file of the repository when it points to one. A file without a known
-extension gets its language from its shebang line (`#!/usr/bin/env bash`).
+TypeScript, Python, Go, Java, Shell, Rust, C#, C, C++, Ruby, Kotlin, Dart and Swift, the symbols (classes,
+functions, ...) and the imports, each import resolved to a file of the repository when it points to one.
+For the classes it also reports how they fit together ("relations"): the classes they extend or implement,
+the types they create or use, and their public methods. A file without a known extension gets its language
+from its shebang line (`#!/usr/bin/env bash`).
 
     python analyze.py /path/to/clone --files-from list.txt    # one path per line ("-" = stdin)
     python analyze.py /path/to/clone --files-from list.txt --cache parsed.json
@@ -13,7 +15,8 @@ The result is printed as JSON on stdout:
 
     {"files": [{"path", "language", "lines", "cached",
                 "symbols": [{"kind", "name", "start_line", "end_line"}],
-                "imports": [{"raw", "resolved_path", "external"}]}],
+                "imports": [{"raw", "resolved_path", "external"}],
+                "relations": [{"class", "kind", "name", "line"}]}],
      "errors": [{"path", "message"}],
      "parsed": 12,
      "left_out": {"files": 0, "symbols": 0, "imports": 0}}
@@ -50,7 +53,14 @@ import tree_sitter_language_pack as language_pack
 GRAMMARS_DIR = Path(__file__).resolve().parent / ".venv" / "grammars"
 
 # The tree-sitter grammars we use: one for each language whose symbols and imports we read.
-GRAMMARS = ["php", "javascript", "typescript", "tsx", "python", "go", "java", "bash", "rust"]
+# Without one of the first ones the analysis does not start (every installation has had them since Faza 5).
+CORE_GRAMMARS = ["php", "javascript", "typescript", "tsx", "python", "go", "java", "bash", "rust"]
+# Grammars added later: until `composer analyzer:install` downloads a missing one, its files are only counted.
+EXTRA_GRAMMARS = ["csharp", "c", "cpp", "ruby", "kotlin", "dart", "swift"]
+GRAMMARS = CORE_GRAMMARS + EXTRA_GRAMMARS
+
+# The extra grammars that are not downloaded on this machine (filled in by main()).
+UNAVAILABLE_GRAMMARS = set()
 
 # Limits against hostile repositories (the caller overrides them from config/gitchronicle.php).
 LIMITS = {
@@ -61,7 +71,12 @@ LIMITS = {
     "seconds_total": 150.0,
     "max_file_bytes": 1024 * 1024,
     "max_config_bytes": 256 * 1024,
+    "max_relations_per_file": 1500,
 }
+
+# At most so many relations (bases, used types) and public methods are kept for one class.
+MAX_RELATIONS_PER_CLASS = 60
+MAX_METHODS_PER_CLASS = 15
 
 # File extension -> (language name shown in the app, grammar). Without a grammar we count lines only.
 LANGUAGES = {
@@ -96,14 +111,22 @@ LANGUAGES = {
     ".sh": ("Shell", "bash"),
     ".bash": ("Shell", "bash"),
     ".zsh": ("Shell", "bash"),
-    ".rb": ("Ruby", None),
+    ".rb": ("Ruby", "ruby"),
     ".rs": ("Rust", "rust"),
-    ".c": ("C", None),
-    ".h": ("C", None),
-    ".cpp": ("C++", None),
-    ".cs": ("C#", None),
-    ".kt": ("Kotlin", None),
-    ".swift": ("Swift", None),
+    ".c": ("C", "c"),
+    # A header may be C or C++: the C++ grammar reads both.
+    ".h": ("C", "cpp"),
+    ".cpp": ("C++", "cpp"),
+    ".cc": ("C++", "cpp"),
+    ".cxx": ("C++", "cpp"),
+    ".hpp": ("C++", "cpp"),
+    ".hh": ("C++", "cpp"),
+    ".hxx": ("C++", "cpp"),
+    ".cs": ("C#", "csharp"),
+    ".kt": ("Kotlin", "kotlin"),
+    ".kts": ("Kotlin", "kotlin"),
+    ".dart": ("Dart", "dart"),
+    ".swift": ("Swift", "swift"),
 }
 
 # Files recognized by their whole name, not by their extension.
@@ -111,6 +134,8 @@ LANGUAGES_BY_NAME = {
     "Dockerfile": ("Dockerfile", None),
     "Containerfile": ("Dockerfile", None),
     "Makefile": ("Makefile", None),
+    "Gemfile": ("Ruby", "ruby"),
+    "Rakefile": ("Ruby", "ruby"),
 }
 
 # The interpreter named in a shebang line -> (language, grammar), for files without a known extension.
@@ -124,7 +149,7 @@ SHEBANG_LANGUAGES = {
     "python": ("Python", "python"),
     "node": ("JavaScript", "javascript"),
     "nodejs": ("JavaScript", "javascript"),
-    "ruby": ("Ruby", None),
+    "ruby": ("Ruby", "ruby"),
     "perl": ("Perl", None),
     "php": ("PHP", "php"),
 }
@@ -180,6 +205,34 @@ SYMBOL_NODES["typescript"] = {
     "enum_declaration": "enum",
 }
 SYMBOL_NODES["tsx"] = SYMBOL_NODES["typescript"]
+SYMBOL_NODES["csharp"] = {
+    "class_declaration": "class",
+    "interface_declaration": "interface",
+    "struct_declaration": "struct",
+    "enum_declaration": "enum",
+    "record_declaration": "record",
+    "record_struct_declaration": "record",
+    "method_declaration": "method",
+    "constructor_declaration": "method",
+}
+# A struct, union or enum is a symbol only where it is defined (with a body), not where it is used.
+SYMBOL_NODES["c"] = {
+    "function_definition": "function",
+    "struct_specifier": "struct",
+    "union_specifier": "struct",
+    "enum_specifier": "enum",
+}
+SYMBOL_NODES["cpp"] = {**SYMBOL_NODES["c"], "class_specifier": "class"}
+SYMBOL_NODES["ruby"] = {"class": "class", "module": "module", "method": "function", "singleton_method": "method"}
+# Kotlin: an interface or an enum is a class_declaration too (see refine_kind); `object` is a class with one instance.
+SYMBOL_NODES["kotlin"] = {"class_declaration": "class", "object_declaration": "class", "function_declaration": "function"}
+# Swift: a struct, an enum and an extension are class_declarations too (see refine_kind); a protocol is an interface.
+SYMBOL_NODES["swift"] = {"class_declaration": "class", "protocol_declaration": "interface", "function_declaration": "function"}
+# Dart: a mixin is reused like a trait; a method or a function is its signature (see dart_symbol_end).
+SYMBOL_NODES["dart"] = {"class_definition": "class", "mixin_declaration": "trait", "enum_declaration": "enum", "function_signature": "function"}
+
+# The kinds of symbols that are classes (or play their part): their relations are read (find_relations).
+CLASS_KINDS = {"class", "interface", "trait", "enum", "struct", "record", "module"}
 
 # The extensions tried, in this order, for a JavaScript/TypeScript import without one.
 JS_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".d.ts"]
@@ -206,10 +259,15 @@ def main() -> int:
         parser.error("give the repository folder and --files-from")
 
     # get_parser() downloads a missing grammar, so we check first: the analysis must stay offline.
-    missing = [grammar for grammar in GRAMMARS if grammar not in language_pack.downloaded_languages()]
+    downloaded = set(language_pack.downloaded_languages())
+    missing = [grammar for grammar in CORE_GRAMMARS if grammar not in downloaded]
     if missing:
         print(f"Missing tree-sitter grammars: {', '.join(missing)}. Run: composer analyzer:install", file=sys.stderr)
         return 2
+
+    UNAVAILABLE_GRAMMARS.update(grammar for grammar in EXTRA_GRAMMARS if grammar not in downloaded)
+    if UNAVAILABLE_GRAMMARS:
+        print(f"Grammars not installed yet (their files are only counted): {', '.join(sorted(UNAVAILABLE_GRAMMARS))}. Run: composer analyzer:install", file=sys.stderr)
 
     LIMITS.update({option: getattr(arguments, option) for option in LIMITS})
     root = Path(arguments.repository).resolve()
@@ -279,6 +337,8 @@ def analyze_repository(root: Path, paths: list[str], cache: dict) -> tuple[dict,
     symbols_kept = 0
     started = time.monotonic()
 
+    cached_paths = set()
+
     for path in paths:
         # The whole run has a time budget: the files that do not fit are counted, not analyzed.
         if time.monotonic() - started > LIMITS["seconds_total"]:
@@ -294,6 +354,15 @@ def analyze_repository(root: Path, paths: list[str], cache: dict) -> tuple[dict,
 
         parsed_files[path] = parsed
         parsed_count += 0 if was_cached else 1
+        if was_cached:
+            cached_paths.add(path)
+
+    # The imports are resolved once every file is parsed: a C# `using` or a Kotlin wildcard import points to
+    # the files that declare that namespace, which may come later in the list.
+    resolver.learn_declarations(parsed_files)
+
+    for path, parsed in parsed_files.items():
+        was_cached = path in cached_paths
 
         # The symbols of the whole repository have a budget too (a file may already have been cut to its own limit).
         symbols = parsed["symbols"][: max(0, LIMITS["max_symbols_total"] - symbols_kept)]
@@ -303,8 +372,9 @@ def analyze_repository(root: Path, paths: list[str], cache: dict) -> tuple[dict,
 
         # The imports are resolved at every run: an import may point to a file added or deleted since.
         resolved_imports = [
-            {"raw": raw, **resolver.resolve(parsed["grammar"], path, raw, names)}
+            {"raw": raw, **resolved}
             for raw, names in parsed["imports"]
+            for resolved in resolver.resolve_all(parsed["grammar"], path, raw, names)
         ]
 
         files.append({
@@ -315,6 +385,7 @@ def analyze_repository(root: Path, paths: list[str], cache: dict) -> tuple[dict,
             "symbols": symbols,
             # A file never imports itself (`use crate::Item` in lib.rs, `use self::x` ...): nothing to show.
             "imports": [item for item in resolved_imports if item["resolved_path"] != path],
+            "relations": parsed.get("relations", []),
         })
 
     return {"files": files, "errors": errors, "parsed": parsed_count, "left_out": left_out}, parsed_files
@@ -326,13 +397,18 @@ def parse_file(root: Path, path: str, parsers: dict, remembered: dict | None) ->
     source = read_clone_file(root, path, LIMITS["max_file_bytes"])
     content_hash = hashlib.sha1(source).hexdigest()
 
-    if remembered is not None and remembered.get("hash") == content_hash:
+    # A file read while its grammar was missing is parsed again once the grammar is there.
+    if remembered is not None and remembered.get("hash") == content_hash and not remembered.get("unparsed"):
         return remembered, True
 
     language, grammar = detect_language(path, source)
     parsed = {"hash": content_hash, "language": language, "grammar": grammar, "lines": count_lines(source), "symbols": [], "imports": []}
 
     if grammar is None:
+        return parsed, False
+
+    if grammar in UNAVAILABLE_GRAMMARS:
+        parsed["unparsed"] = True
         return parsed, False
 
     if grammar not in parsers:
@@ -347,6 +423,12 @@ def parse_file(root: Path, path: str, parsers: dict, remembered: dict | None) ->
     parsed["imports"] = imports[: LIMITS["max_imports_per_file"]]
     parsed["symbols_dropped"] = len(symbols) - len(parsed["symbols"])
     parsed["imports_dropped"] = len(imports) - len(parsed["imports"])
+    parsed["relations"] = find_relations(tree.root_node, grammar)[: LIMITS["max_relations_per_file"]]
+
+    # What the resolver of C# and Kotlin imports needs: the namespaces the file declares and the type names it uses.
+    if grammar in ("csharp", "kotlin"):
+        parsed["namespaces"] = find_namespaces(tree.root_node, grammar)
+        parsed["referenced"] = sorted(referenced_type_names(tree.root_node, grammar))[:3000]
 
     return parsed, False
 
@@ -443,8 +525,11 @@ def find_symbols(root, grammar: str) -> list[dict]:
 
         if kind is None and grammar in ("javascript", "typescript", "tsx") and is_top_level_function_variable(node):
             kind = "function"
+        if kind is None and grammar in ("c", "cpp") and node.type == "type_definition":
+            kind, name_node = typedef_struct(node)
+        else:
+            name_node = symbol_name(node, grammar) if kind is not None else None
 
-        name_node = node.child_by_field_name("name") if kind is not None else None
         if name_node is None:
             continue
 
@@ -455,15 +540,106 @@ def find_symbols(root, grammar: str) -> list[dict]:
         if grammar == "go" and kind == "type":
             type_node = node.child_by_field_name("type")
             kind = {"struct_type": "struct", "interface_type": "interface"}.get(type_node.type if type_node else "", "type")
+        if grammar in EXTRA_GRAMMARS:
+            kind = refine_kind(node, grammar, kind)
+            if kind is None:
+                continue
 
         symbols.append({
             "kind": kind,
             "name": text(name_node),
             "start_line": node.start_point.row + 1,
-            "end_line": node.end_point.row + 1,
+            "end_line": (dart_symbol_end(node) if grammar == "dart" else node).end_point.row + 1,
         })
 
     return symbols
+
+
+def symbol_name(node, grammar: str):
+    """The node that names a symbol: the "name" field, or what the grammar uses instead (None = not a symbol)."""
+    if grammar in ("c", "cpp"):
+        if node.type == "function_definition":
+            return declarator_name(node.child_by_field_name("declarator"))
+        # `struct node *next;` uses a struct; only `struct node { ... }` defines one.
+        return node.child_by_field_name("name") if node.child_by_field_name("body") is not None else None
+    if grammar == "kotlin":
+        return first_child_of_type(node, ("type_identifier", "simple_identifier"))
+    if grammar == "dart" and node.type == "mixin_declaration":
+        return first_child_of_type(node, ("identifier",))
+    if grammar == "dart" and node.type == "function_signature" and node.parent is not None and node.parent.type not in ("program", "method_signature", "declaration"):
+        return None  # a function declared inside another one
+    if grammar == "swift" and node.type == "class_declaration":
+        name = node.child_by_field_name("name")
+        return name if name is not None and name.type == "type_identifier" else None  # `extension Foo` adds to Foo
+    if grammar == "ruby":
+        name = node.child_by_field_name("name")
+        return name if name is not None and name.type in ("constant", "identifier", "setter", "operator") else None
+
+    return node.child_by_field_name("name")
+
+
+def first_child_of_type(node, types: tuple[str, ...]):
+    return next((child for child in node.named_children if child.type in types), None)
+
+
+def declarator_name(node):
+    """The name inside a C/C++ declarator: `int *f(int)` -> f, `Store::load(int)` -> load."""
+    while node is not None:
+        if node.type in ("identifier", "field_identifier", "destructor_name", "operator_name", "type_identifier"):
+            return node
+        node = node.child_by_field_name("name" if node.type == "qualified_identifier" else "declarator")
+
+    return None
+
+
+def typedef_struct(node) -> tuple[str | None, object]:
+    """`typedef struct { ... } point_t;`: a struct without a name of its own is named by the typedef."""
+    inner = node.child_by_field_name("type")
+    declarator = node.child_by_field_name("declarator")
+    if inner is None or declarator is None or inner.child_by_field_name("body") is None or inner.child_by_field_name("name") is not None:
+        return None, None
+    kind = {"struct_specifier": "struct", "union_specifier": "struct", "enum_specifier": "enum"}.get(inner.type)
+
+    return (kind, declarator) if kind is not None and declarator.type == "type_identifier" else (None, None)
+
+
+def refine_kind(node, grammar: str, kind: str) -> str | None:
+    """The real kind of a symbol of the grammars whose syntax tree uses one node for several kinds."""
+    parent = node.parent
+    parent_type = parent.type if parent is not None else ""
+
+    if grammar in ("c", "cpp") and kind == "function":
+        declarator = node.child_by_field_name("declarator")
+        is_qualified = declarator is not None and "::" in text(declarator).split("(")[0]
+        return "method" if is_qualified or parent_type == "field_declaration_list" or (parent_type == "template_declaration" and parent.parent is not None and parent.parent.type == "field_declaration_list") else "function"
+    if grammar == "ruby" and kind == "function":
+        owner = parent.parent if parent_type == "body_statement" else None
+        return "method" if owner is not None and owner.type in ("class", "module", "singleton_class") else "function"
+    if grammar == "kotlin" and node.type == "class_declaration":
+        keywords = {child.type for child in node.children}
+        if "interface" in keywords:
+            return "interface"
+        if "enum" in keywords or "enum_class_body" in keywords:
+            return "enum"
+        return "class"
+    if grammar in ("kotlin", "swift") and kind == "function":
+        return "method" if parent_type in ("class_body", "protocol_body", "enum_class_body") else "function"
+    if grammar == "swift" and node.type == "class_declaration":
+        declared = node.child_by_field_name("declaration_kind")
+        word = text(declared) if declared is not None else next((child.type for child in node.children if child.type in ("struct", "enum", "class", "actor")), "class")
+        return {"struct": "struct", "enum": "enum"}.get(word, "class")
+    if grammar == "dart" and kind == "function":
+        return "function" if parent_type == "program" else "method"
+
+    return kind
+
+
+def dart_symbol_end(node):
+    """A Dart function or method is its signature followed by its body: the symbol ends where the body ends."""
+    signature = node.parent if node.type == "function_signature" and node.parent is not None and node.parent.type == "method_signature" else node
+    body = signature.next_named_sibling if node.type == "function_signature" else None
+
+    return body if body is not None and body.type == "function_body" else node
 
 
 def is_top_level_function_variable(node) -> bool:
@@ -513,6 +689,18 @@ def find_imports(root, grammar: str) -> list[tuple[str, list[str]]]:
         return shell_imports(root)
     if grammar == "rust":
         return rust_imports(root)
+    if grammar == "csharp":
+        return csharp_imports(root)
+    if grammar in ("c", "cpp"):
+        return c_includes(root)
+    if grammar == "ruby":
+        return ruby_imports(root)
+    if grammar == "kotlin":
+        return kotlin_imports(root)
+    if grammar == "dart":
+        return dart_imports(root)
+    if grammar == "swift":
+        return swift_imports(root)
 
     return []
 
@@ -837,6 +1025,534 @@ def read_rust_reexports(root: Path, path: str, parsers: dict) -> list[tuple[list
     return entries
 
 
+def csharp_imports(root) -> list[tuple[str, list[str]]]:
+    """`using Acme.Models;`, `global using Acme.Data;`, `using static Acme.Helpers;` and `using Alias = Acme.Models.User;`
+    as the namespace (or type) they name."""
+    imports = []
+
+    for node in walk(root):
+        if node.type != "using_directive":
+            continue
+        names = [child for child in node.named_children if child.type in ("qualified_name", "identifier")]
+        if names:
+            imports.append((text(names[-1]), []))
+
+    return imports
+
+
+def c_includes(root) -> list[tuple[str, list[str]]]:
+    """`#include "store.h"` (marked "local": looked for next to the file first) and `#include <vector>`."""
+    imports = []
+
+    for node in walk(root):
+        path = node.child_by_field_name("path") if node.type == "preproc_include" else None
+        if path is None:
+            continue
+        if path.type == "string_literal":
+            imports.append((text(path).strip('"'), ["local"]))
+        elif path.type == "system_lib_string":
+            imports.append((text(path).strip("<>"), []))
+
+    return imports
+
+
+def ruby_imports(root) -> list[tuple[str, list[str]]]:
+    """`require 'x'`, `require_relative 'x'` (marked "relative") and `load 'x.rb'`, when the argument is a plain string."""
+    imports = []
+
+    for node in walk(root):
+        if node.type != "call" or node.child_by_field_name("receiver") is not None:
+            continue
+        method = node.child_by_field_name("method")
+        arguments = node.child_by_field_name("arguments")
+        if method is None or arguments is None or text(method) not in ("require", "require_relative", "load"):
+            continue
+        string = arguments.named_children[0] if arguments.named_child_count > 0 else None
+        if string is None or string.type != "string" or any(child.type == "interpolation" for child in string.named_children):
+            continue
+        imports.append((text(string)[1:-1], ["relative"] if text(method) == "require_relative" else []))
+
+    return imports
+
+
+def kotlin_imports(root) -> list[tuple[str, list[str]]]:
+    """`import com.acme.User`, `import com.acme.*` and `import com.acme.User as U` as full names."""
+    imports = []
+
+    for node in walk(root):
+        if node.type != "import_header":
+            continue
+        name = first_child_of_type(node, ("identifier",))
+        if name is not None:
+            wildcard = any(child.type == "wildcard_import" for child in node.named_children)
+            imports.append((text(name) + (".*" if wildcard else ""), []))
+
+    return imports
+
+
+def dart_imports(root) -> list[tuple[str, list[str]]]:
+    """`import 'package:app/src/model.dart';`, `import '../util.dart';` and `export '...'` as the written URI."""
+    imports = []
+
+    for node in walk(root):
+        if node.type in ("library_import", "library_export", "part_directive"):
+            uri = next((child for child in walk(node) if child.type == "string_literal"), None)
+            if uri is not None:
+                imports.append((text(uri).strip("'\""), []))
+
+    return imports
+
+
+def swift_imports(root) -> list[tuple[str, list[str]]]:
+    """`import Foundation` and `import MyModule` as module names."""
+    return [
+        (text(name), [])
+        for node in walk(root) if node.type == "import_declaration"
+        for name in [first_child_of_type(node, ("identifier",))] if name is not None
+    ]
+
+
+def find_namespaces(root, grammar: str) -> list[str]:
+    """The namespaces a C# file declares (block or file-scoped) or the package of a Kotlin file."""
+    if grammar == "kotlin":
+        header = first_child_of_type(root, ("package_header",))
+        name = first_child_of_type(header, ("identifier",)) if header is not None else None
+        return [text(name)] if name is not None else [""]
+
+    namespaces = []
+    for node in walk(root):
+        if node.type in ("namespace_declaration", "file_scoped_namespace_declaration"):
+            name = node.child_by_field_name("name")
+            if name is not None:
+                outer = [text(ancestor.child_by_field_name("name")) for ancestor in ancestors(node)
+                         if ancestor.type == "namespace_declaration" and ancestor.child_by_field_name("name") is not None]
+                namespaces.append(".".join(reversed(outer)) + ("." if outer else "") + text(name))
+
+    return namespaces or [""]
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# How the classes fit together. For every class (and interface, trait, struct, enum, record, module) the analyzer
+# reports, as written in the code and not resolved yet:
+#   - its bases: "extends", "implements", "includes" (a trait, mixin or Ruby module mixed in, a Go embedded type),
+#     or "inherits" where the syntax does not say which (C#, Kotlin, Swift: `class A : B, C`);
+#   - the types it "creates" (`new X`, `X()` for a class name, `X.new`, `X::new()`, `X{}`) and "uses" (field,
+#     parameter and return types, static calls, any other mention of a type name);
+#   - its public methods ("method").
+# Code written outside the class body counts for it too: a Rust `impl X` / `impl Trait for X`, a Go method with
+# receiver X, a C++ `X::method()` defined in another file, a Swift `extension X`. The names are resolved to the
+# classes of the repository later (App\Analysis\ClassGraph), like the imports: a name that is not a class there
+# (a library type, a variable) simply finds nothing.
+# ---------------------------------------------------------------------------------------------------------------
+
+# The leaves of the syntax tree that can name a type, per grammar, and whether only capitalized names count
+# (for grammars where the leaf is any identifier, a lowercase name is a variable or a function).
+TYPE_LEAVES = {
+    "php": ({"name"}, True),
+    "javascript": ({"identifier"}, True),
+    "typescript": ({"identifier", "type_identifier"}, True),
+    "tsx": ({"identifier", "type_identifier"}, True),
+    "python": ({"identifier"}, True),
+    "go": ({"type_identifier"}, False),
+    "java": ({"type_identifier", "identifier"}, True),
+    "rust": ({"type_identifier", "identifier"}, True),
+    "csharp": ({"identifier"}, True),
+    "c": ({"type_identifier"}, False),
+    "cpp": ({"type_identifier", "namespace_identifier"}, False),
+    "ruby": ({"constant"}, False),
+    "kotlin": ({"type_identifier", "simple_identifier"}, True),
+    "swift": ({"type_identifier", "simple_identifier"}, True),
+    "dart": ({"type_identifier", "identifier"}, True),
+}
+
+# The strongest relation wins when a class names the same type several times.
+RELATION_STRENGTH = {"extends": 5, "implements": 4, "inherits": 4, "includes": 3, "creates": 2, "uses": 1}
+
+# Methods that are not part of what a class offers: constructors and Python/PHP magic methods.
+CONSTRUCTOR_NAMES = {"__construct", "constructor", "__init__", "init", "initialize"}
+
+IDENTIFIER_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
+
+
+def type_name(node) -> str | None:
+    """The simple name of a type as written: `List<Item>` -> List, `App\\Models\\User` -> User, `*Store` -> Store."""
+    if node is None:
+        return None
+    written = re.split(r"[<(\[{]", text(node), maxsplit=1)[0]
+    name = re.split(r"\.|::|\\", written.strip())[-1].strip(" ?*&!@:\n\t")
+
+    return name if IDENTIFIER_PATTERN.match(name) else None
+
+
+def class_kind_of(node, grammar: str) -> str | None:
+    """The kind of a class-like node (None for anything else); a Swift extension counts, for the class it extends."""
+    if grammar == "go":
+        if node.type == "type_spec":
+            inner = node.child_by_field_name("type")
+            return {"struct_type": "struct", "interface_type": "interface"}.get(inner.type if inner else "")
+        return None
+    if grammar in ("c", "cpp") and node.type == "type_definition":
+        return typedef_struct(node)[0]
+
+    kind = SYMBOL_NODES.get(grammar, {}).get(node.type)
+    if kind not in CLASS_KINDS:
+        return None
+    if grammar in ("c", "cpp") and node.child_by_field_name("body") is None:
+        return None
+
+    return kind
+
+
+def class_name_of(node, grammar: str) -> str | None:
+    if grammar in ("c", "cpp") and node.type == "type_definition":
+        return text(typedef_struct(node)[1])
+    if grammar == "swift" and node.type == "class_declaration":
+        return type_name(node.child_by_field_name("name"))
+    name = node.child_by_field_name("name") if grammar == "go" else symbol_name(node, grammar)
+
+    return text(name) if name is not None else None
+
+
+def find_relations(root, grammar: str) -> list[dict]:
+    """Every relation of every class of the file (see the comment above), in the order of the source."""
+    if grammar not in TYPE_LEAVES:
+        return []
+
+    relations = []
+
+    for node in walk(root):
+        owner, body, bases = None, None, []
+
+        if class_kind_of(node, grammar) is not None:
+            owner, body, bases = class_name_of(node, grammar), node, class_bases(node, grammar)
+        elif grammar == "rust" and node.type == "impl_item":
+            owner, body = type_name(node.child_by_field_name("type")), node.child_by_field_name("body")
+            trait = node.child_by_field_name("trait")
+            bases = [("implements", type_name(trait), trait.start_point.row + 1)] if trait is not None else []
+        elif grammar == "go" and node.type == "method_declaration":
+            receiver = node.child_by_field_name("receiver")
+            receiver_type = next((child.child_by_field_name("type") for child in receiver.named_children), None) if receiver is not None else None
+            owner, body = type_name(receiver_type), node
+        elif grammar == "cpp" and node.type == "function_definition" and refine_kind(node, grammar, "function") == "method" \
+                and (node.parent is None or node.parent.type != "field_declaration_list"):
+            declarator = node.child_by_field_name("declarator")
+            scope = re.split(r"::", text(declarator).split("(")[0]) if declarator is not None else []
+            owner, body = (scope[-2].strip() if len(scope) >= 2 else None), node.child_by_field_name("body")
+
+        if not owner or not IDENTIFIER_PATTERN.match(owner):
+            continue
+
+        relations.extend(class_facts(owner, node, body, bases, grammar))
+
+    return relations
+
+
+def class_facts(owner: str, node, body, bases: list[tuple[str, str | None, int]], grammar: str) -> list[dict]:
+    """The relations of one class: its bases, then what it creates or uses (the strongest relation per type), then
+    its public methods. Nested classes are not entered: they report their own relations."""
+    strongest = {}
+
+    def remember(kind: str, name: str | None, line: int) -> None:
+        if not name or name == owner:
+            return
+        known = strongest.get(name)
+        if known is None or RELATION_STRENGTH[kind] > RELATION_STRENGTH[known[0]]:
+            strongest[name] = (kind, line)
+
+    for kind, name, line in bases:
+        remember(kind, name, line)
+
+    leaves, capitalized_only = TYPE_LEAVES[grammar]
+    for current in walk_inside(body, grammar) if body is not None else []:
+        created = created_type(current, grammar)
+        if created is not None:
+            remember("creates", created, current.start_point.row + 1)
+        if current.type in leaves and current.named_child_count == 0 and not is_declared_name(current):
+            name = text(current)
+            if (not capitalized_only or name[:1].isupper()) and IDENTIFIER_PATTERN.match(name):
+                remember("uses", name, current.start_point.row + 1)
+
+    facts = [
+        {"class": owner, "kind": kind, "name": name, "line": line}
+        for name, (kind, line) in sorted(strongest.items(), key=lambda item: (-RELATION_STRENGTH[item[1][0]], item[1][1]))
+    ][:MAX_RELATIONS_PER_CLASS]
+
+    methods = public_methods(node, body, grammar, owner)
+    facts.extend({"class": owner, "kind": "method", "name": name, "line": line} for name, line in methods[:MAX_METHODS_PER_CLASS])
+
+    return facts
+
+
+def is_declared_name(leaf) -> bool:
+    """Whether a leaf is the name given to something (a method, a property, a parameter, a member after a dot) rather
+    than a type mentioned: in C# `public string Name { get; }` or `Helper.Run()`, Name and Run are not types."""
+    parent = leaf.parent
+    if parent is None or parent.child_by_field_name("name") != leaf:
+        return False
+
+    return not any(word in parent.type for word in ("qualified", "scoped", "generic", "type"))
+
+
+def walk_inside(body, grammar: str):
+    """The nodes of a class body, without the bodies of the classes nested in it."""
+    stack = list(reversed(body.children))
+    while stack:
+        current = stack.pop()
+        if class_kind_of(current, grammar) is not None:
+            continue
+        yield current
+        stack.extend(reversed(current.children))
+
+
+def created_type(node, grammar: str) -> str | None:
+    """The class an expression creates an object of, as written (None when the node creates nothing)."""
+    node_type = node.type
+
+    if node_type == "object_creation_expression":  # PHP, Java, C#
+        target = node.child_by_field_name("type") or first_child_of_type(node, ("name", "qualified_name"))
+        return type_name(target)
+    if node_type == "new_expression":  # JavaScript/TypeScript, C++, Dart
+        return type_name(node.child_by_field_name("constructor") or node.child_by_field_name("type") or first_child_of_type(node, ("type_identifier",)))
+    if node_type == "const_object_expression":  # Dart `const X()`
+        return type_name(first_child_of_type(node, ("type_identifier",)))
+    if node_type == "composite_literal" and grammar == "go":
+        return type_name(node.child_by_field_name("type"))
+    if node_type == "struct_expression" and grammar == "rust":
+        return type_name(node.child_by_field_name("name"))
+    if node_type == "call_expression" and grammar == "rust":
+        function = node.child_by_field_name("function")
+        if function is not None and function.type == "scoped_identifier" and text(function).endswith("::new"):
+            return type_name(function.child_by_field_name("path"))
+        return None
+    if node_type == "call" and grammar == "python":
+        function = node.child_by_field_name("function")
+        return text(function) if function is not None and function.type == "identifier" and text(function)[:1].isupper() else None
+    if node_type == "call" and grammar == "ruby":
+        receiver, method = node.child_by_field_name("receiver"), node.child_by_field_name("method")
+        return type_name(receiver) if receiver is not None and method is not None and text(method) == "new" and receiver.type in ("constant", "scope_resolution") else None
+    if node_type == "call_expression" and grammar in ("kotlin", "swift"):
+        callee = node.named_children[0] if node.named_child_count > 0 else None
+        return text(callee) if callee is not None and callee.type == "simple_identifier" and text(callee)[:1].isupper() else None
+    if node_type == "identifier" and grammar == "dart":
+        following = node.next_named_sibling
+        is_call = following is not None and following.type == "selector" and first_child_of_type(following, ("argument_part",)) is not None
+        return text(node) if is_call and text(node)[:1].isupper() else None
+
+    return None
+
+
+def class_bases(node, grammar: str) -> list[tuple[str, str | None, int]]:
+    """What a class extends, implements or includes, as (kind, name, line)."""
+    bases = []
+
+    def add(kind: str, target) -> None:
+        if target is not None and target.type not in ("type_arguments", "type_parameters", "argument_list", "keyword_argument", "access_specifier", "value_arguments"):
+            bases.append((kind, type_name(target), target.start_point.row + 1))
+
+    def add_all(kind: str, clause) -> None:
+        for target in clause.named_children if clause is not None else []:
+            if target.type in ("type_list", "type_parameters"):
+                add_all(kind, target)
+            else:
+                add(kind, target)
+
+    if grammar == "php":
+        for child in node.named_children:
+            if child.type == "base_clause":
+                add_all("extends", child)
+            elif child.type == "class_interface_clause":
+                add_all("implements", child)
+        body = node.child_by_field_name("body")
+        for child in body.named_children if body is not None else []:
+            if child.type == "use_declaration":
+                for target in child.named_children:
+                    if target.type in ("name", "qualified_name"):
+                        add("includes", target)
+    elif grammar in ("javascript", "typescript", "tsx"):
+        for child in node.named_children:
+            if child.type == "class_heritage":
+                for clause in child.named_children:
+                    if clause.type == "extends_clause":
+                        add("extends", clause.child_by_field_name("value"))
+                    elif clause.type == "implements_clause":
+                        add_all("implements", clause)
+                    else:
+                        add("extends", clause)
+            elif child.type == "extends_type_clause":
+                add_all("extends", child)
+    elif grammar == "python":
+        add_all("extends", node.child_by_field_name("superclasses"))
+    elif grammar == "java":
+        superclass = node.child_by_field_name("superclass")
+        add_all("extends", superclass)
+        add_all("implements", node.child_by_field_name("interfaces"))
+        for child in node.named_children:
+            if child.type == "extends_interfaces":
+                add_all("extends", child)
+    elif grammar == "csharp":
+        add_all("inherits", first_child_of_type(node, ("base_list",)))
+    elif grammar == "kotlin":
+        for child in node.named_children:
+            if child.type == "delegation_specifier":
+                inner = child.named_children[0] if child.named_child_count > 0 else None
+                if inner is not None and inner.type == "constructor_invocation":
+                    add("extends", first_child_of_type(inner, ("user_type",)))
+                elif inner is not None and inner.type == "explicit_delegation":
+                    add("implements", first_child_of_type(inner, ("user_type",)))
+                else:
+                    add("inherits", inner)
+    elif grammar == "swift":
+        for child in node.named_children:
+            if child.type == "inheritance_specifier":
+                add("inherits", child.child_by_field_name("inherits_from") or child)
+    elif grammar == "dart":
+        superclass = node.child_by_field_name("superclass")
+        if superclass is not None:
+            add("extends", first_child_of_type(superclass, ("type_identifier",)))
+            add_all("includes", first_child_of_type(superclass, ("mixins",)))
+        add_all("includes", first_child_of_type(node, ("mixins",)))
+        add_all("implements", node.child_by_field_name("interfaces"))
+    elif grammar == "ruby":
+        superclass = node.child_by_field_name("superclass")
+        add("extends", superclass.named_children[0] if superclass is not None and superclass.named_child_count > 0 else None)
+        body = node.child_by_field_name("body")
+        for child in body.named_children if body is not None else []:
+            method = child.child_by_field_name("method") if child.type == "call" else None
+            if method is not None and text(method) in ("include", "extend", "prepend") and child.child_by_field_name("receiver") is None:
+                for target in child.child_by_field_name("arguments").named_children if child.child_by_field_name("arguments") else []:
+                    if target.type in ("constant", "scope_resolution"):
+                        add("includes", target)
+    elif grammar == "cpp":
+        add_all("extends", first_child_of_type(node, ("base_class_clause",)))
+    elif grammar == "go":
+        inner = node.child_by_field_name("type")
+        if inner is not None and inner.type == "struct_type":
+            fields = first_child_of_type(inner, ("field_declaration_list",))
+            for field in fields.named_children if fields is not None else []:
+                if field.type == "field_declaration" and field.child_by_field_name("name") is None:
+                    add("includes", field.child_by_field_name("type"))
+        elif inner is not None and inner.type == "interface_type":
+            for element in inner.named_children:
+                if element.type in ("type_elem", "constraint_elem"):
+                    add_all("extends", element)
+
+    return [base for base in bases if base[1] is not None]
+
+
+def public_methods(node, body, grammar: str, owner: str) -> list[tuple[str, int]]:
+    """The names of the methods a class offers to others, with their lines. Constructors are left out."""
+    if body is None:
+        return []
+    if grammar == "go":  # a Go method is declared outside its type; exported (capitalized) means public
+        name = node.child_by_field_name("name") if node.type == "method_declaration" else None
+        return [(text(name), node.start_point.row + 1)] if name is not None and text(name)[:1].isupper() else []
+    if class_kind_of(node, grammar) is None and node.type != "impl_item":
+        return []  # a C++ method defined outside its class: the class declaration says which ones are public
+
+    methods = []
+    is_interface = class_kind_of(node, grammar) == "interface" or (grammar == "rust" and node.type == "trait_item")
+    is_rust_trait_impl = grammar == "rust" and node.type == "impl_item" and node.child_by_field_name("trait") is not None
+    access = "public" if grammar == "cpp" and node.type == "struct_specifier" else "private"
+    ruby_private = False
+
+    for member in member_nodes(body, grammar):
+        if grammar == "cpp" and member.type == "access_specifier":
+            access = text(member).rstrip(":").strip()
+            continue
+        if grammar == "ruby" and member.type == "identifier" and text(member) in ("private", "protected", "public"):
+            ruby_private = text(member) != "public"
+            continue
+
+        name_node = method_name(member, grammar)
+        if name_node is None:
+            continue
+        name = text(name_node)
+        if name in CONSTRUCTOR_NAMES or name == owner or name.startswith("~"):
+            continue
+        if is_public_method(member, grammar, name, is_interface, access, ruby_private) and (grammar != "rust" or is_interface or is_rust_trait_impl or member_has_child(member, "visibility_modifier")):
+            methods.append((name, member.start_point.row + 1))
+
+    return methods
+
+
+def member_nodes(body, grammar: str):
+    """The members of a class body, in order: its direct children, looking through wrappers like a Ruby body or a
+    C++ template, without going into the methods themselves."""
+    containers = {"declaration_list", "class_body", "body_statement", "field_declaration_list", "block", "template_declaration",
+                  "enum_class_body", "protocol_body", "enum_body", "decorated_definition", "declaration", "method_signature",
+                  "interface_body", "enum_body_declarations", "statement_block", "object_type"}
+    stack = list(reversed(body.named_children))
+    while stack:
+        member = stack.pop()
+        if member.type in containers and method_name(member, grammar) is None:
+            stack.extend(reversed(member.named_children))
+            continue
+        yield member
+
+
+def method_name(member, grammar: str):
+    """The name node of a method declared by this member, or None."""
+    if grammar in ("c", "cpp"):
+        if member.type in ("function_definition", "field_declaration", "declaration"):
+            declarator = member.child_by_field_name("declarator")
+            return declarator_name(declarator) if declarator is not None and "function_declarator" in {node.type for node in walk(declarator)} else None
+        return None
+    kind = SYMBOL_NODES.get(grammar, {}).get(member.type)
+    if grammar == "dart" and member.type == "function_signature":
+        return member.child_by_field_name("name")
+    if grammar == "go":
+        return None  # Go methods live outside the type (method_declaration); their owner is read in find_relations
+    if kind in ("method", "function"):
+        return symbol_name(member, grammar)
+    if grammar in ("java", "csharp", "typescript", "tsx") and member.type in ("method_signature", "abstract_method_signature", "interface_method_declaration"):
+        return member.child_by_field_name("name")
+    if grammar == "swift" and member.type == "protocol_function_declaration":
+        return member.child_by_field_name("name")
+
+    return None
+
+
+def member_has_child(member, child_type: str) -> bool:
+    return any(child.type == child_type for child in member.children)
+
+
+def is_public_method(member, grammar: str, name: str, is_interface: bool, access: str, ruby_private: bool) -> bool:
+    """Whether a method is visible outside its class, by each language's rule (and its default)."""
+    words = {text(child) for child in member.children if child.type in ("modifiers", "modifier", "visibility_modifier", "accessibility_modifier")}
+    words = {word for phrase in words for word in phrase.split()}
+
+    if grammar == "php":
+        return not words & {"private", "protected"}
+    if grammar in ("javascript", "typescript", "tsx"):
+        return not name.startswith(("#", "_")) and not words & {"private", "protected"}
+    if grammar in ("python", "dart"):
+        return not name.startswith("_")
+    if grammar in ("java", "csharp"):
+        return is_interface or "public" in words
+    if grammar == "kotlin":
+        return not words & {"private", "protected", "internal"}
+    if grammar == "swift":
+        return not words & {"private", "fileprivate"}
+    if grammar == "ruby":
+        return not ruby_private and not name.startswith("_")
+    if grammar == "cpp":
+        return access == "public"
+    if grammar == "go":
+        return name[:1].isupper()
+
+    return True
+
+
+def referenced_type_names(root, grammar: str) -> set[str]:
+    """Every capitalized type-like name a file mentions (for the C# and Kotlin import resolver)."""
+    leaves, capitalized_only = TYPE_LEAVES[grammar]
+
+    return {
+        text(node) for node in walk(root)
+        if node.type in leaves and node.named_child_count == 0 and (not capitalized_only or text(node)[:1].isupper()) and not is_declared_name(node)
+    }
+
+
 def unique_imports(imports: list[tuple[str, list[str]]]) -> list[tuple[str, list[str]]]:
     """The same import written twice in a file (for example `import type` and `import`) counts once."""
     seen = {}
@@ -862,7 +1578,15 @@ class ImportResolver:
       script's own folder (`$DIR/x.sh`); a path built from another variable is never guessed (external);
     - Rust: `mod x;` (x.rs or x/mod.rs), `crate::`, `self::`, `super::` paths through the module files of the
       crate, and the crates of the repository (workspace members and `path =` dependencies) by name; a path
-      that goes through a `pub use` re-export (named, renamed, grouped or glob) ends in the file that defines it.
+      that goes through a `pub use` re-export (named, renamed, grouped or glob) ends in the file that defines it;
+    - C#: a `using` namespace points to the files that declare that namespace AND a type the importing file mentions
+      (one import line can so point to several files); `using static X.Y` points to the file that declares Y;
+    - Kotlin: the file of that package that declares the imported name (`import a.b.*`: the ones the file uses),
+      then a Java file by its path;
+    - C/C++: `#include "x.h"` next to the file, from the root, then any file of the repository ending in that path;
+    - Ruby: `require_relative` next to the file; `require` in lib/, the root, or next to the file;
+    - Dart: relative URIs, and `package:<name>/x.dart` -> lib/x.dart of the package with that name (pubspec.yaml);
+    - Swift: a module of the repository (Sources/<Module>/), as its first file.
 
     "external" is true for an import that clearly comes from outside the repository (a library).
     """
@@ -879,6 +1603,30 @@ class ImportResolver:
         self.files_by_name = {}
         for path in sorted(paths):
             self.files_by_name.setdefault(posixpath.basename(path), []).append(path)
+        self.dart_packages = self.read_dart_packages(root, paths)
+        self.namespace_files = {}  # (grammar, namespace or package) -> files that declare it
+        self.declared = {}  # path -> names of the symbols the file declares
+        self.referenced = {}  # path -> type names the file mentions (C#, Kotlin)
+
+    def learn_declarations(self, parsed_files: dict) -> None:
+        """Remember, from every parsed file, what the C# and Kotlin resolution needs."""
+        for path, parsed in parsed_files.items():
+            if parsed.get("grammar") not in ("csharp", "kotlin"):
+                continue
+            for namespace in parsed.get("namespaces", []):
+                self.namespace_files.setdefault((parsed["grammar"], namespace), []).append(path)
+            self.declared[path] = {symbol["name"] for symbol in parsed["symbols"] if symbol["kind"] != "method"}
+            self.referenced[path] = set(parsed.get("referenced", []))
+
+    def resolve_all(self, grammar: str, importer: str, raw: str, names: list[str]) -> list[dict]:
+        """Like resolve(), but an import that points to several files (a C# namespace, a Kotlin wildcard) gives one
+        entry for each of them."""
+        if grammar == "csharp":
+            return [{"resolved_path": path, "external": external} for path, external in self.resolve_csharp(importer, raw)]
+        if grammar == "kotlin":
+            return [{"resolved_path": path, "external": external} for path, external in self.resolve_kotlin(importer, raw)]
+
+        return [self.resolve(grammar, importer, raw, names)]
 
     def resolve(self, grammar: str, importer: str, raw: str, names: list[str]) -> dict:
         if grammar == "php":
@@ -893,6 +1641,14 @@ class ImportResolver:
             resolved, external = self.resolve_shell(importer, raw, names)
         elif grammar == "rust":
             resolved, external = self.resolve_rust(importer, raw)
+        elif grammar in ("c", "cpp"):
+            resolved, external = self.resolve_c(importer, raw, names)
+        elif grammar == "ruby":
+            resolved, external = self.resolve_ruby(importer, raw, names)
+        elif grammar == "dart":
+            resolved, external = self.resolve_dart(importer, raw)
+        elif grammar == "swift":
+            resolved, external = self.resolve_swift(raw)
         else:
             resolved, external = self.resolve_java(raw)
 
@@ -900,6 +1656,101 @@ class ImportResolver:
 
     def first_existing(self, candidates) -> str | None:
         return next((candidate for candidate in candidates if candidate in self.paths), None)
+
+    def resolve_csharp(self, importer: str, name: str) -> list[tuple[str | None, bool]]:
+        files = self.namespace_files.get(("csharp", name))
+        if not files:
+            # `using static Acme.Helpers;` or `using U = Acme.Models.User;` names a type: the file that declares it.
+            namespace, _, type_name_ = name.rpartition(".")
+            typed = [path for path in self.namespace_files.get(("csharp", namespace), []) if type_name_ in self.declared.get(path, ())]
+            return [(path, False) for path in typed] or [(None, True)]
+
+        used = self.referenced.get(importer, set())
+        matched = [path for path in files if path != importer and self.declared.get(path, set()) & used]
+
+        return [(path, False) for path in matched] or [(None, False)]
+
+    def resolve_kotlin(self, importer: str, name: str) -> list[tuple[str | None, bool]]:
+        if name.endswith(".*"):
+            files = self.namespace_files.get(("kotlin", name[:-2]), [])
+            used = self.referenced.get(importer, set())
+            matched = [path for path in files if path != importer and self.declared.get(path, set()) & used]
+            return [(path, False) for path in matched] or [(None, not files)]
+
+        package, _, symbol = name.rpartition(".")
+        for owner_package, owner_symbol in ((package, symbol), package.rpartition(".")[::2]):  # a class, or a member of it
+            files = [path for path in self.namespace_files.get(("kotlin", owner_package), []) if owner_symbol in self.declared.get(path, ())]
+            if files:
+                return [(files[0], False)]
+
+        java, external = self.resolve_java(name)
+
+        return [(java, external and ("kotlin", package) not in self.namespace_files)]
+
+    def resolve_c(self, importer: str, path: str, names: list[str]) -> tuple[str | None, bool]:
+        is_local = "local" in names
+        if is_local:
+            found = self.first_existing([normalize(posixpath.join(posixpath.dirname(importer), path)), normalize(path)])
+            if found is not None:
+                return found, False
+
+        found = self.closest_file_ending_with(importer, normalize(path))
+
+        # A quoted include we cannot find is still the project's own (generated, or in a build folder); <x> is a library.
+        return found, found is None and not is_local
+
+    def closest_file_ending_with(self, importer: str, relative: str) -> str | None:
+        """The file of the repository whose path ends with `relative` (include/app/x.h for app/x.h); when several do,
+        the one that shares the longest folder prefix with the importing file."""
+        candidates = [path for path in self.files_by_name.get(posixpath.basename(relative), []) if path == relative or path.endswith("/" + relative)]
+        if not candidates:
+            return None
+
+        return max(candidates, key=lambda path: (len(posixpath.commonprefix([path, importer])), -len(path)))
+
+    def resolve_ruby(self, importer: str, path: str, names: list[str]) -> tuple[str | None, bool]:
+        relative = path if path.endswith(".rb") else path + ".rb"
+        folder = posixpath.dirname(importer)
+        if "relative" in names:
+            return self.first_existing([normalize(posixpath.join(folder, relative))]), False
+
+        found = self.first_existing([normalize(posixpath.join("lib", relative)), normalize(relative), normalize(posixpath.join(folder, relative))])
+
+        return found, found is None
+
+    def resolve_dart(self, importer: str, uri: str) -> tuple[str | None, bool]:
+        if uri.startswith("package:"):
+            package, _, rest = uri[len("package:"):].partition("/")
+            folder = self.dart_packages.get(package)
+            if folder is None:
+                return None, True
+            return self.first_existing([normalize(posixpath.join(folder, "lib", rest))]), False
+        if ":" in uri:  # dart:io, http://...
+            return None, True
+
+        return self.first_existing([normalize(posixpath.join(posixpath.dirname(importer), uri))]), False
+
+    def resolve_swift(self, module: str) -> tuple[str | None, bool]:
+        files = sorted(path for path in self.paths if path.endswith(".swift") and ("/" + path).find(f"/Sources/{module}/") != -1)
+
+        return (files[0], False) if files else (None, True)
+
+    @staticmethod
+    def read_dart_packages(root: Path, paths: set[str]) -> dict[str, str]:
+        """The Dart packages of the repository: the name in each pubspec.yaml -> the folder of that file."""
+        packages = {}
+        for path in sorted(paths):
+            if posixpath.basename(path) != "pubspec.yaml" or len(packages) >= 50:
+                continue
+            try:
+                content = read_clone_file(root, path, LIMITS["max_config_bytes"]).decode("utf-8", errors="replace")
+            except (OSError, ValueError):
+                continue
+            match = re.search(r"^name:\s*['\"]?([A-Za-z0-9_]+)", content, re.MULTILINE)
+            if match:
+                packages.setdefault(match.group(1), posixpath.dirname(path))
+
+        return packages
 
     def resolve_php(self, class_name: str) -> tuple[str | None, bool]:
         for prefix, folders in self.psr4:

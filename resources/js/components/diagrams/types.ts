@@ -1,5 +1,5 @@
 /** Felul unei diagrame (App\Enums\DiagramType). */
-export type DiagramType = 'overview' | 'context' | 'container' | 'component' | 'layers' | 'flow';
+export type DiagramType = 'overview' | 'context' | 'container' | 'component' | 'layers' | 'flow' | 'classes' | 'usage';
 
 /** Liniile de cod pe care se sprijină un flux, cu legătura spre ele pe GitHub (null fără commit). */
 export type DiagramSource = {
@@ -100,6 +100,25 @@ export type DiagramInterpretation = {
     reason?: string;
 };
 
+/** A class box of a class diagram, with the place it is declared (linked to GitHub at that line). */
+export type DiagramClass = {
+    /** The box id in the Mermaid code ("c1"). */
+    id: string;
+    name: string;
+    kind: 'class' | 'interface' | 'trait' | 'enum' | 'struct' | 'record' | 'module';
+    path: string;
+    line: number;
+    url: string | null;
+    module: string | null;
+    /** Its public methods (every one, the box shows the first few). */
+    methods: string[];
+    /** How many classes of the code use it. */
+    used_by: number;
+};
+
+/** Why the class or usage view is missing (DiagramsController::whyMissing); null when it is drawn. */
+export type MissingReason = 'no_code' | 'no_classes' | 'unconnected' | 'nothing_found' | 'not_generated';
+
 /** O diagramă, așa cum o trimite DiagramResource. */
 export type Diagram = {
     type: DiagramType;
@@ -138,6 +157,10 @@ export type Diagram = {
     build_tools: string[];
     parts: DiagramPart[];
     steps: DiagramStep[];
+    /** The class and usage views: the one question the picture answers. */
+    question: string | null;
+    /** The class views: every class box with its place in the code. */
+    classes: DiagramClass[];
 };
 
 /** Toate diagramele unui repository, grupate pentru pagină; null = vederea nu are date. */
@@ -148,4 +171,9 @@ export type DiagramSet = {
     container: Diagram | null;
     component: Diagram | null;
     context: Diagram | null;
+    /** The class diagrams: the core one first, then one per module or family. */
+    classes: Diagram[];
+    usage: Diagram | null;
+    /** Why the class or usage view is missing, and the main languages of the code (for "written as functions"). */
+    missing: { classes: MissingReason | null; usage: MissingReason | null; languages: string[] };
 };
