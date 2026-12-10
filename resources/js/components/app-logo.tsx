@@ -9,14 +9,8 @@
  * - gitchronicle-glyph.svg: the glyph alone (ink on light, light ink under a dark system theme);
  * - gitchronicle-mark.svg: the glyph on a rounded tile, for favicons and documents;
  * - favicon.ico, favicon-16/32.png, apple-touch-icon.png, icon-192/512.png: the tile as pictures.
- * The Brand v2 files (the quill on a navy tile) are kept in public/brand/v2/.
+ * public/logo.png and logo-256.png (the README's logo) are the same tile.
  */
-
-/**
- * Back to Brand v2 in one line: set this to '/brand/v2/gitchronicle-mark.svg' and the app shows the old tile
- * again (as an <img>). `null` draws the Brand 3 mark.
- */
-const LEGACY_MARK_SRC: string | null = null;
 
 type MarkProps = {
     className?: string;
@@ -31,10 +25,6 @@ type MarkProps = {
 /** The mark alone. It is decorative (aria-hidden): the text next to it says the name. */
 export function AppLogoMark({ className = '', shared = true }: MarkProps) {
     const style = shared ? { viewTransitionName: 'brand-mark' } : undefined;
-
-    if (LEGACY_MARK_SRC !== null) {
-        return <img src={LEGACY_MARK_SRC} alt="" width={512} height={512} style={style} className={`rounded-[24%] select-none ${className}`} draggable={false} />;
-    }
 
     return (
         <svg aria-hidden="true" viewBox="0 0 32 32" fill="none" style={style} className={`shrink-0 ${className}`}>
