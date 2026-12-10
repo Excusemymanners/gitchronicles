@@ -71,6 +71,16 @@ return [
             'reason' => 'Motiv: :reason',
         ],
 
+        'ready' => [
+            'preheader' => ':repository e documentat și te așteaptă.',
+            'badge' => 'Gata',
+            'heading' => 'Repo-ul tău e gata',
+            'intro' => 'Am terminat de citit și documentat repository-ul. Istoria, arhitectura și diagramele lui te așteaptă.',
+            'button' => 'Deschide repo-ul',
+            'fallback' => 'Dacă butonul nu merge, copiază linkul în browser:',
+            'footer' => 'Primești acest mail pentru că ai cerut documentarea acestui repository pe GitChronicle.',
+        ],
+
         'owner_finished' => [
             'subject_published' => 'Publicat: :repository',
             'subject_failed' => 'Eșuat: :repository',

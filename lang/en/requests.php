@@ -71,6 +71,16 @@ return [
             'reason' => 'Reason: :reason',
         ],
 
+        'ready' => [
+            'preheader' => ':repository is documented and waiting for you.',
+            'badge' => 'Ready',
+            'heading' => 'Your repository is ready',
+            'intro' => 'We have finished reading and documenting the repository. Its history, architecture and diagrams are waiting for you.',
+            'button' => 'Open the repository',
+            'fallback' => 'If the button does not work, copy the link into your browser:',
+            'footer' => 'You are getting this e-mail because you asked GitChronicle to document this repository.',
+        ],
+
         'owner_finished' => [
             'subject_published' => 'Published: :repository',
             'subject_failed' => 'Failed: :repository',

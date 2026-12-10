@@ -4,6 +4,7 @@ namespace App\Mail;
 
 use App\Enums\RequestState;
 use App\Models\RepositoryRequest;
+use Illuminate\Mail\Mailables\Content;
 
 /**
  * To a requester when their request reached an end: the repository is published (with its link), failed
@@ -14,6 +15,21 @@ class RequestFinishedMail extends PlainMail
     public function __construct(RepositoryRequest $repositoryRequest, public string $outcome)
     {
         parent::__construct($repositoryRequest);
+    }
+
+    /**
+     * A published repository gets the HTML mail in the app's colours, with a button to its page
+     * (mail.repository-ready); the plain text stays beside it. The other outcomes stay plain text.
+     */
+    public function content(): Content
+    {
+        $repository = $this->repositoryRequest;
+
+        if ($this->outcome !== RequestState::Published->value || $repository->repository === null) {
+            return parent::content();
+        }
+
+        return ReadyMailView::content($repository->fullName(), route('repositories.show', $repository->repository), $this->lines());
     }
 
     protected function subjectLine(): string

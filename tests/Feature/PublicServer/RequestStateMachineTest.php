@@ -111,9 +111,12 @@ class RequestStateMachineTest extends TestCase
         $transitions->publish($request, $repository);
 
         Mail::assertQueued(RequestFinishedMail::class, function (RequestFinishedMail $mail) use ($repository) {
-            $rendered = $mail->render();
+            $url = route('repositories.show', $repository);
+            $mail->assertSeeInHtml('href="'.$url.'"', false);
+            $mail->assertSeeInText($url);
+            $mail->assertSeeInText('documentat și publicat');
 
-            return $mail->outcome === 'published' && str_contains($rendered, route('repositories.show', $repository)) && str_contains($rendered, 'documentat și publicat');
+            return $mail->outcome === 'published';
         });
         Mail::assertQueued(OwnerRequestFinishedMail::class, fn ($mail) => $mail->outcome === 'published');
     }

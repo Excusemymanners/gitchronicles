@@ -49,6 +49,10 @@ class IssueRequestFinishedMail extends Mailable implements ShouldQueue
             $lines[] = __('requests.mail.finished.reason', ['reason' => $this->reason]);
         }
 
+        if ($this->outcome === 'published' && $this->link !== null && ! $this->forOwner) {
+            return ReadyMailView::content($this->fullName, $this->link, $lines);
+        }
+
         return new Content(text: 'mail.plain', with: ['lines' => $lines]);
     }
 }
