@@ -67,6 +67,18 @@ class HostileCloneTest extends TestCase
         Storage::disk('local')->assertExists("repositories/{$repository->id}/a.txt");
     }
 
+    public function test_limits_set_to_zero_mean_no_limit(): void
+    {
+        Storage::fake('local');
+        config(['gitchronicle.git.max_files' => 0, 'gitchronicle.git.max_bytes' => 0, 'gitchronicle.git.max_disk_bytes' => 0]);
+        $origin = $this->origin(fn (string $path) => collect(range(1, 5))->each(fn (int $i) => File::put("{$path}/f{$i}.txt", "file {$i}")));
+        $repository = Repository::factory()->create(['url' => $origin]);
+
+        ProcessRepository::dispatch($repository, ProcessingTrigger::Manual);
+
+        Storage::disk('local')->assertExists("repositories/{$repository->id}/f5.txt");
+    }
+
     public function test_a_full_storage_budget_refuses_a_new_clone(): void
     {
         Storage::fake('local');

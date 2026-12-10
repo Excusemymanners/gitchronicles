@@ -49,7 +49,7 @@ return [
     |
     | - per_day, per_ip_per_day, per_email_per_day: how many requests the whole site, one address and one
     |   email address may send in 24 hours;
-    | - max_repo_mb: the largest repository (GitHub's size, in MB) a request may name;
+    | - max_repo_mb: the largest repository (GitHub's size, in MB) a request may name; 0 = no limit;
     | - claim_timeout_hours: a claim is a lease; with no heartbeat from the worker for this long, the request goes back to
     |   "received" (the third time it fails instead);
     | - retention_days: an email address is deleted this many days after its request was closed;
@@ -508,8 +508,9 @@ return [
     | - protocols: the only git protocols that may be used (comma separated); tests add "file" to clone
     |   a local repository;
     | - max_files, max_bytes: checked on the file list of the newest commit BEFORE the files are written
-    |   to disk (git ls-tree), and again on the real folder after the checkout;
+    |   to disk (git ls-tree), and again on the real folder after the checkout; 0 = no limit;
     | - max_disk_bytes: the most one clone folder (history included) may use; watched while git downloads;
+    |   0 = no limit;
     | - max_path_bytes: a longer file path is ignored;
     | - storage_budget_bytes: the most that all clones together may use; 0 = no limit;
     | - clone_seconds: git is stopped after this long.

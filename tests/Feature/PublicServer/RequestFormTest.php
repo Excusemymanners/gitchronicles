@@ -156,6 +156,14 @@ class RequestFormTest extends TestCase
         $this->submit()->assertSessionHasErrors('url');
     }
 
+    public function test_a_size_limit_of_zero_accepts_any_size(): void
+    {
+        config(['gitchronicle.requests.max_repo_mb' => 0]);
+        $this->fakeGitHub(['size' => 50 * 1024 * 1024]);
+
+        $this->submit()->assertSessionDoesntHaveErrors();
+    }
+
     public function test_when_github_cannot_be_asked_nothing_is_created(): void
     {
         $this->fakeGitHub(status: 500);

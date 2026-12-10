@@ -16,10 +16,19 @@ use App\Exceptions\RepositoryTooLarge;
 final class TreeInspector
 {
     /**
+     * A limit of 0 (or less) means no limit; with both off nothing is listed.
+     *
      * @throws RepositoryTooLarge when the commit has more files or more bytes than the limits
      */
     public static function assertWithinLimits(string $clonePath, string $commit, int $maxFiles, int $maxBytes): void
     {
+        $maxFiles = $maxFiles > 0 ? $maxFiles : PHP_INT_MAX;
+        $maxBytes = $maxBytes > 0 ? $maxBytes : PHP_INT_MAX;
+
+        if ($maxFiles === PHP_INT_MAX && $maxBytes === PHP_INT_MAX) {
+            return;
+        }
+
         $files = 0;
         $bytes = 0;
         $pending = '';
