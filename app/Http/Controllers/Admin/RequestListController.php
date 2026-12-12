@@ -36,7 +36,7 @@ class RequestListController extends Controller
                 'emails' => $item->subscribers->pluck('email')->unique()->values()->all(),
                 'created_at' => $item->created_at->toIso8601String(),
                 'closed_at' => $item->closed_at?->toIso8601String(),
-                'repository_id' => $item->repository?->id,
+                'repository_path' => $item->repository === null ? null : route('repositories.show', $item->repository, absolute: false),
                 'token' => $item->token,
                 'can_reject' => in_array($item->state, [RequestState::Received, RequestState::Failed], true),
                 'can_retry' => $item->state === RequestState::Failed,

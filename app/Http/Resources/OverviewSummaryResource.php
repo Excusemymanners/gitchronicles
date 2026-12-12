@@ -28,7 +28,7 @@ class OverviewSummaryResource extends JsonResource
     {
         return [
             'markdown' => $this->firstSections(),
-            'url' => route('repositories.docs', ['repository' => $this->repository_id], absolute: false),
+            'url' => route('repositories.docs', ['repository' => $this->repository], absolute: false),
             'is_stale' => $this->is_stale,
         ];
     }

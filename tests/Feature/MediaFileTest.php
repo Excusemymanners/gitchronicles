@@ -117,11 +117,11 @@ class MediaFileTest extends TestCase
     {
         $other = Repository::factory()->ready()->create();
 
-        $this->get("/repositories/{$other->id}/media/video", ['Range' => 'bytes=0-'])->assertNotFound();
+        $this->get("/repositories/{$other->getRouteKey()}/media/video", ['Range' => 'bytes=0-'])->assertNotFound();
     }
 
     private function url(string $file): string
     {
-        return "/repositories/{$this->repository->id}/media/{$file}";
+        return "/repositories/{$this->repository->getRouteKey()}/media/{$file}";
     }
 }

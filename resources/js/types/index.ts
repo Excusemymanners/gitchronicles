@@ -26,6 +26,8 @@ export type RepositoryItem = {
     name: string;
     /** „proprietar/nume”, de exemplu „laravel/framework”. */
     full_name: string;
+    /** The address of its page, „/repositories/proprietar/nume”: the base of every link to its pages. */
+    path: string;
     /** O descriere scurtă a proiectului; `null` până o aflăm. */
     description: string | null;
     status: RepositoryStatus;
@@ -137,7 +139,7 @@ export type AssistantCitation = {
     snippet: string;
 };
 
-/** Răspunsul serverului la o întrebare (POST /repositories/{id}/assistant). */
+/** Răspunsul serverului la o întrebare (POST /repositories/{owner}/{name}/assistant). */
 export type AssistantReply = {
     answer_markdown: string;
     citations: AssistantCitation[];

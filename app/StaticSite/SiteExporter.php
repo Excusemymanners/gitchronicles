@@ -23,13 +23,16 @@ use Throwable;
  *
  *     <static_site.path>/.vercel/output/static/      the site: every page as <path>/index.html, the files, the assets
  *     <static_site.path>/.vercel/output/functions/   the request function (deploy/vercel)
- *     <static_site.path>/.vercel/output/config.json  the routing: a page path serves its index.html, else 404.html
+ *     <static_site.path>/.vercel/output/config.json  the routing: a page path serves its index.html, else 404.html;
+ *                                                    the old numeric addresses (/repositories/3/…) redirect
  *     <static_site.path>/export-state.json           what was published, and the fingerprint of each repository
  *
  * Every page is asked from the application itself (InProcessClient), once per interface language: the English page
  * object goes into the page, the props that differ in another language go next to it as JSON, and the client picks
  * them when the visitor chose that language (resources/js/lib/static-site.ts). While exporting, StaticExport turns
  * every file URL into the path of a real file, and those files are written next to the pages.
+ *
+ * A repository's pages live under /repositories/{owner}/{name} (Repository::getRouteKey()), as on the live app.
  *
  * Incremental: a repository's folder is written again only when its fingerprint changed (its data, its media, the
  * built assets); the home page, the request page and the 404 page are written every time.
@@ -39,7 +42,7 @@ final class SiteExporter
     /**
      * Bumped when the export itself changes, so every repository is written again once.
      */
-    private const FORMAT = 1;
+    private const FORMAT = 2;
 
     /**
      * The function source (plain Node, no dependencies) copied into the Build Output.
@@ -66,7 +69,7 @@ final class SiteExporter
      * @param  bool  $all  publish every ready repository
      * @param  bool  $force  write every repository again, changed or not
      * @param  (Closure(string): void)|null  $log
-     * @return array{built: list<string>, skipped: list<string>, removed: list<int>, warnings: list<string>, total_bytes: int, file_count: int, largest: array{path: string, bytes: int}|null}
+     * @return array{built: list<string>, skipped: list<string>, removed: list<string>, warnings: list<string>, total_bytes: int, file_count: int, largest: array{path: string, bytes: int}|null}
      */
     public function export(array $add = [], bool $all = false, bool $force = false, ?Closure $log = null): array
     {
@@ -89,7 +92,7 @@ final class SiteExporter
             foreach ($published as $repository) {
                 $fullName = "{$repository->owner}/{$repository->name}";
                 $fingerprint = $this->fingerprint($repository, $buildHash);
-                $folder = $this->staticPath("repositories/{$repository->id}");
+                $folder = $this->staticPath(self::pagePath($repository));
                 $fingerprints[$repository->id] = $state['repositories'][$repository->id]['fingerprint'] ?? null;
 
                 if ($repository->status !== RepositoryStatus::Ready) {
@@ -118,7 +121,7 @@ final class SiteExporter
                 $this->writeFile($path, $url);
             }
 
-            $removed = $this->removeUnpublished($published->modelKeys());
+            $removed = $this->removeUnpublished($published);
             $this->writeBuildOutput($published);
         } finally {
             $restore();
@@ -158,6 +161,14 @@ final class SiteExporter
             ->where(fn ($query) => $query->whereKey($ids)->when($all, fn ($query) => $query->orWhere('status', RepositoryStatus::Ready)))
             ->orderBy('id')
             ->get();
+    }
+
+    /**
+     * The address of a repository's page on the site, also the folder of its pages: "/repositories/owner/name".
+     */
+    public static function pagePath(Repository $repository): string
+    {
+        return '/repositories/'.$repository->getRouteKey();
     }
 
     /**
@@ -243,12 +254,13 @@ final class SiteExporter
     {
         $pages = $this->pagesOf($repository);
         $objects = $this->pageObjects($pages);
+        $assistant = self::pagePath($repository).'/assistant';
 
-        if (isset($objects["/repositories/{$repository->id}/assistant"])) {
-            $answers = $this->starterAnswers($repository, $objects["/repositories/{$repository->id}/assistant"]['en']);
+        if (isset($objects[$assistant])) {
+            $answers = $this->starterAnswers($repository, $objects[$assistant]['en']);
 
-            foreach ($objects["/repositories/{$repository->id}/assistant"] as $locale => $page) {
-                $objects["/repositories/{$repository->id}/assistant"][$locale]['props']['static_answers'] = $answers;
+            foreach ($objects[$assistant] as $locale => $page) {
+                $objects[$assistant][$locale]['props']['static_answers'] = $answers;
             }
         }
 
@@ -269,7 +281,7 @@ final class SiteExporter
      */
     private function pagesOf(Repository $repository): array
     {
-        $base = "/repositories/{$repository->id}";
+        $base = self::pagePath($repository);
         $pages = [$base, "{$base}/docs", "{$base}/diagrams", "{$base}/timeline", "{$base}/media", "{$base}/consulting", "{$base}/assistant"];
 
         foreach (Document::whereBelongsTo($repository)->orderBy('id')->pluck('slug') as $slug) {
@@ -486,21 +498,35 @@ final class SiteExporter
     }
 
     /**
-     * Delete the folders of repositories the site no longer publishes (deleted on this computer).
+     * Delete the folders of repositories the site no longer publishes (deleted on this computer), and the folders of
+     * the old numeric addresses (/repositories/3, written before the pages moved to "owner/name").
      *
-     * @param  list<int>  $publishedIds
-     * @return list<int>
+     * @param  Collection<int, Repository>  $published
+     * @return list<string> the deleted folders, as site paths ("/repositories/owner/name")
      */
-    private function removeUnpublished(array $publishedIds): array
+    private function removeUnpublished(Collection $published): array
     {
+        $keep = $published->map(fn (Repository $repository): string => self::pagePath($repository))->all();
+        $owners = $published->map(fn (Repository $repository): string => "/repositories/{$repository->owner}")->all();
         $removed = [];
 
-        foreach (is_dir($this->staticPath('repositories')) ? File::directories($this->staticPath('repositories')) : [] as $folder) {
-            $id = (int) basename($folder);
+        foreach (is_dir($this->staticPath('repositories')) ? File::directories($this->staticPath('repositories')) : [] as $ownerFolder) {
+            $ownerPath = '/repositories/'.basename($ownerFolder);
 
-            if (! in_array($id, $publishedIds, true)) {
-                File::deleteDirectory($folder);
-                $removed[] = $id;
+            if (! in_array($ownerPath, $owners, true)) {
+                File::deleteDirectory($ownerFolder);
+                $removed[] = $ownerPath;
+
+                continue;
+            }
+
+            foreach (File::directories($ownerFolder) as $folder) {
+                $path = $ownerPath.'/'.basename($folder);
+
+                if (! in_array($path, $keep, true)) {
+                    File::deleteDirectory($folder);
+                    $removed[] = $path;
+                }
             }
         }
 
@@ -515,9 +541,9 @@ final class SiteExporter
     private function writeBuildOutput(Collection $repositories): void
     {
         $output = $this->root().'/.vercel/output';
-        $published = $repositories
-            ->filter(fn (Repository $repository): bool => is_dir($this->staticPath("repositories/{$repository->id}")))
-            ->mapWithKeys(fn (Repository $repository): array => [strtolower("{$repository->owner}/{$repository->name}") => "/repositories/{$repository->id}"])
+        $exported = $repositories->filter(fn (Repository $repository): bool => is_dir($this->staticPath(self::pagePath($repository))));
+        $published = $exported
+            ->mapWithKeys(fn (Repository $repository): array => [strtolower("{$repository->owner}/{$repository->name}") => self::pagePath($repository)])
             ->all();
 
         File::put($output.'/config.json', json_encode([
@@ -525,6 +551,7 @@ final class SiteExporter
             'routes' => [
                 ['src' => '^/build/(.*)$', 'headers' => ['Cache-Control' => 'public, max-age=31536000, immutable'], 'continue' => true],
                 ['src' => '^/(.*)$', 'headers' => ['X-Content-Type-Options' => 'nosniff', 'Referrer-Policy' => 'strict-origin-when-cross-origin'], 'continue' => true],
+                ...$this->numericRedirects($exported),
                 ['handle' => 'filesystem'],
                 ['src' => '^/(.+?)/?$', 'dest' => '/$1/index.html', 'check' => true],
                 ['handle' => 'error'],
@@ -549,6 +576,29 @@ final class SiteExporter
                 'maxDuration' => 10,
             ], JSON_PRETTY_PRINT)."\n");
         }
+    }
+
+    /**
+     * The old numeric addresses (/repositories/3/timeline), kept in mails, bookmarks and pages written before, redirect
+     * permanently to the same page by "owner/name", as on the live app (RedirectNumericRepositoryUrls). An id that is
+     * also the owner of a published repository (a GitHub account may be named "3") is left alone: its pages win.
+     *
+     * @param  Collection<int, Repository>  $repositories
+     * @return list<array<string, mixed>>
+     */
+    private function numericRedirects(Collection $repositories): array
+    {
+        $owners = $repositories->map(fn (Repository $repository): string => strtolower($repository->owner))->all();
+
+        return $repositories
+            ->reject(fn (Repository $repository): bool => in_array((string) $repository->id, $owners, true))
+            ->map(fn (Repository $repository): array => [
+                'src' => '^/repositories/'.$repository->id.'(/.*)?$',
+                'status' => 301,
+                'headers' => ['Location' => self::pagePath($repository).'$1'],
+            ])
+            ->values()
+            ->all();
     }
 
     /**

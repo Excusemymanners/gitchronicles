@@ -18,8 +18,8 @@ type Props = {
 };
 
 /** The Ask page with a question to ask as soon as it opens (the page reads `?ask=`). */
-export function askUrl(repositoryId: number, question: string): string {
-    return `/repositories/${repositoryId}/assistant?ask=${encodeURIComponent(question)}`;
+export function askUrl(repositoryPath: string, question: string): string {
+    return `${repositoryPath}/assistant?ask=${encodeURIComponent(question)}`;
 }
 
 /**
@@ -38,7 +38,7 @@ export default function AskBox({ repository, starters }: Props) {
 
         // A question too short to ask sends the visitor back to the field instead of greying the button out.
         if (canSend) {
-            router.visit(askUrl(repository.id, question.trim()));
+            router.visit(askUrl(repository.path, question.trim()));
         } else {
             inputRef.current?.focus();
         }
@@ -73,7 +73,7 @@ export default function AskBox({ repository, starters }: Props) {
                     {starters.map((starter) => (
                         <li key={starter} className="min-w-0 max-w-full">
                             <Link
-                                href={askUrl(repository.id, starter)}
+                                href={askUrl(repository.path, starter)}
                                 className="pressable block max-w-full truncate rounded-full border border-line bg-surface px-3 py-1.5 pointer-coarse:py-3 text-small text-ink-muted hover:border-line-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                             >
                                 {starter}

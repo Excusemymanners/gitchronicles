@@ -146,18 +146,18 @@ class IssueWorkerTest extends TestCase
 
         (new PublishStaticSite($publication->id))->handle(app(SiteExporter::class), app(VercelDeployer::class), app(IssueOutcome::class));
 
-        $this->assertFileExists($this->root."/.vercel/output/static/repositories/{$repository->id}/index.html");
+        $this->assertFileExists($this->root.'/.vercel/output/static/repositories/octocat/hello-world/index.html');
         Process::assertRan(fn ($process) => in_array('--prebuilt', $process->command, true) && $process->path === $this->root);
 
         $issue = $this->issues[1];
         $this->assertSame('published', GitHubIssues::stateOf($issue));
         $this->assertSame('closed', $issue['state']);
-        $this->assertSame("/repositories/{$repository->id}", GitHubIssues::readBody($issue['body'])['published_path']);
-        $this->assertSame("Published: https://gitchronicle.vercel.app/repositories/{$repository->id}", end($issue['comments'])['body']);
+        $this->assertSame('/repositories/octocat/hello-world', GitHubIssues::readBody($issue['body'])['published_path']);
+        $this->assertSame("Published: https://gitchronicle.vercel.app/repositories/{$repository->getRouteKey()}", end($issue['comments'])['body']);
         $this->assertSame('published', $publication->fresh()->state);
 
         Mail::assertQueued(IssueRequestFinishedMail::class, fn ($mail) => $mail->hasTo('someone@example.com') && $mail->locale === 'ro' && $mail->outcome === 'published'
-            && $mail->link === "https://gitchronicle.vercel.app/repositories/{$repository->id}");
+            && $mail->link === "https://gitchronicle.vercel.app/repositories/{$repository->getRouteKey()}");
         Mail::assertQueued(IssueRequestFinishedMail::class, fn ($mail) => $mail->hasTo('owner@example.com') && $mail->forOwner);
         Mail::assertQueuedCount(2);
     }
@@ -219,7 +219,7 @@ class IssueWorkerTest extends TestCase
 
         $this->assertSame($body, $this->issues[2]['body']);
         $this->assertSame('closed', $this->issues[2]['state']);
-        $this->assertSame("Published: https://gitchronicle.vercel.app/repositories/{$publication->repository->id}", end($this->issues[2]['comments'])['body']);
+        $this->assertSame("Published: https://gitchronicle.vercel.app/repositories/{$publication->repository->getRouteKey()}", end($this->issues[2]['comments'])['body']);
         // GitHub emails the visitor about the comment; this computer mails only the owner.
         Mail::assertQueued(IssueRequestFinishedMail::class, fn ($mail) => $mail->hasTo('owner@example.com'));
         Mail::assertQueuedCount(1);

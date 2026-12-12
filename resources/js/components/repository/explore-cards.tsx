@@ -58,7 +58,7 @@ export default function ExploreCards({ repository, showcase, elements, activity 
                     <ExploreCard
                         title={t('overview.showcase.diagramsTitle')}
                         figure={plural('diagrams', diagramCount)}
-                        href={architecture?.href ?? `/repositories/${repository.id}/diagrams`}
+                        href={architecture?.href ?? `${repository.path}/diagrams`}
                         linkLabel={t('overview.showcase.diagramsLink')}
                     >
                         {architecture && (
@@ -74,7 +74,7 @@ export default function ExploreCards({ repository, showcase, elements, activity 
                     <ExploreCard
                         title={t('overview.showcase.historyTitle')}
                         figure={plural('commits', activity.commit_count)}
-                        href={`/repositories/${repository.id}/timeline`}
+                        href={`${repository.path}/timeline`}
                         linkLabel={t('overview.showcase.historyLink')}
                     >
                         <HistoryPreview showcase={showcase} />

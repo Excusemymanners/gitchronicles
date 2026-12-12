@@ -50,7 +50,7 @@ class BundleRoundTripTest extends TestCase
      */
     private function pageProps(Repository $repository, string $path = ''): array
     {
-        $response = $this->get("/repositories/{$repository->id}{$path}")->assertOk();
+        $response = $this->get("/repositories/{$repository->getRouteKey()}{$path}")->assertOk();
         $props = $response->viewData('page')['props'];
 
         $json = json_encode($props, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -195,8 +195,8 @@ class BundleRoundTripTest extends TestCase
             $this->assertEquals($this->withoutVolatile($before[$path]), $this->withoutVolatile($after), "The page {$path} changed after the import.");
         }
 
-        $this->get("/repositories/{$imported->id}/media/video")->assertOk();
-        $this->get("/repositories/{$imported->id}/media/download/pdf")->assertOk();
+        $this->get("/repositories/{$imported->getRouteKey()}/media/video")->assertOk();
+        $this->get("/repositories/{$imported->getRouteKey()}/media/download/pdf")->assertOk();
     }
 
     /**
@@ -241,7 +241,7 @@ class BundleRoundTripTest extends TestCase
         $this->assertInstanceOf(CodeChunk::class, $found->first());
         $this->assertSame($imported->id, $found->first()->repository_id);
 
-        $this->post("/repositories/{$imported->id}/assistant", ['question' => 'Where is the checkout of the shop basket?'])->assertOk();
+        $this->post("/repositories/{$imported->getRouteKey()}/assistant", ['question' => 'Where is the checkout of the shop basket?'])->assertOk();
     }
 
     public function test_importing_again_replaces_the_previous_copy_and_keeps_its_id(): void

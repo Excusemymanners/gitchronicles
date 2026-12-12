@@ -27,7 +27,7 @@ class DocsPageTest extends TestCase
         Document::factory()->for($repository)->create(['slug' => 'app-http', 'title' => 'app/Http']);
         Document::factory()->for($repository)->overview()->writtenByAi()->create();
 
-        $response = $this->get("/repositories/{$repository->id}/docs");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/docs");
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
@@ -54,7 +54,7 @@ class DocsPageTest extends TestCase
         $repository = Repository::factory()->ready()->create();
         Document::factory()->for($repository)->stale()->create(['slug' => 'app-http', 'title' => 'app/Http', 'markdown' => '# Modulul app/Http']);
 
-        $response = $this->get("/repositories/{$repository->id}/docs/app-http");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/docs/app-http");
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
@@ -72,7 +72,7 @@ class DocsPageTest extends TestCase
         $repository = Repository::factory()->ready()->create();
         Document::factory()->for($repository)->overview()->create();
 
-        $response = $this->get("/repositories/{$repository->id}/docs/nu-exista");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/docs/nu-exista");
 
         $response->assertNotFound();
     }
@@ -82,7 +82,7 @@ class DocsPageTest extends TestCase
         $repository = Repository::factory()->ready()->create();
         Document::factory()->create(['slug' => 'app-http']);
 
-        $response = $this->get("/repositories/{$repository->id}/docs/app-http");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/docs/app-http");
 
         $response->assertNotFound();
     }
@@ -91,7 +91,7 @@ class DocsPageTest extends TestCase
     {
         $repository = Repository::factory()->ready()->create();
 
-        $response = $this->get("/repositories/{$repository->id}/docs");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/docs");
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
@@ -105,12 +105,12 @@ class DocsPageTest extends TestCase
         $repository = Repository::factory()->ready()->create();
         Document::factory()->for($repository)->readme()->create();
 
-        $response = $this->get("/repositories/{$repository->id}/docs/readme");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/docs/readme");
 
         $response->assertInertia(fn (Assert $page) => $page
             ->where('document.kind', 'readme')
-            ->where('document.download_url', "/repositories/{$repository->id}/docs/readme.md")
-            ->where('document.download_zip_url', "/repositories/{$repository->id}/docs/readme.zip")
+            ->where('document.download_url', "/repositories/{$repository->getRouteKey()}/docs/readme.md")
+            ->where('document.download_zip_url', "/repositories/{$repository->getRouteKey()}/docs/readme.zip")
         );
     }
 
@@ -119,7 +119,7 @@ class DocsPageTest extends TestCase
         $repository = Repository::factory()->ready()->create();
         Document::factory()->for($repository)->readme()->create(['markdown' => "# Magazin\n\nUn magazin mic.\n"]);
 
-        $response = $this->get("/repositories/{$repository->id}/docs/readme.md");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/docs/readme.md");
 
         $response->assertOk();
         $response->assertHeader('Content-Type', 'text/markdown; charset=UTF-8');
@@ -131,7 +131,7 @@ class DocsPageTest extends TestCase
     {
         $repository = Repository::factory()->ready()->create();
 
-        $response = $this->get("/repositories/{$repository->id}/docs/readme.md");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/docs/readme.md");
 
         $response->assertNotFound();
     }
@@ -143,12 +143,12 @@ class DocsPageTest extends TestCase
             'markdown' => "# acme/magazin\n\n## Ce face proiectul\n\nUn magazin.\n\n```bash\n# nu e un titlu\n```\n\n## Tehnologii\n\n- PHP\n\n## Arhitectură\n\nTrei module.\n",
         ]);
 
-        $response = $this->get("/repositories/{$repository->id}");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}");
 
         $response->assertInertia(fn (Assert $page) => $page
             ->where('overview', [
                 'markdown' => "### Ce face proiectul\n\nUn magazin.\n\n```bash\n# nu e un titlu\n```\n\n### Tehnologii\n\n- PHP",
-                'url' => "/repositories/{$repository->id}/docs",
+                'url' => "/repositories/{$repository->getRouteKey()}/docs",
                 'is_stale' => false,
             ])
         );
@@ -164,10 +164,10 @@ class DocsPageTest extends TestCase
 
         // The overview draws three things from the database (languages, the architecture diagram, the updates),
         // kept in the cache per commit (DocumentVisuals): the first visit of a commit costs three more queries.
-        $smallQueries = $this->countQueries(fn () => $this->get("/repositories/{$small->id}/docs/overview")->assertOk());
-        $bigQueries = $this->countQueries(fn () => $this->get("/repositories/{$big->id}/docs/overview")->assertOk());
-        $bigModuleQueries = $this->countQueries(fn () => $this->get("/repositories/{$big->id}/docs/module-7")->assertOk());
-        $bigAgainQueries = $this->countQueries(fn () => $this->get("/repositories/{$big->id}/docs/overview")->assertOk());
+        $smallQueries = $this->countQueries(fn () => $this->get("/repositories/{$small->getRouteKey()}/docs/overview")->assertOk());
+        $bigQueries = $this->countQueries(fn () => $this->get("/repositories/{$big->getRouteKey()}/docs/overview")->assertOk());
+        $bigModuleQueries = $this->countQueries(fn () => $this->get("/repositories/{$big->getRouteKey()}/docs/module-7")->assertOk());
+        $bigAgainQueries = $this->countQueries(fn () => $this->get("/repositories/{$big->getRouteKey()}/docs/overview")->assertOk());
 
         $this->assertSame($smallQueries, $bigQueries);
         $this->assertLessThanOrEqual(27, $bigQueries, 'The first visit of an overview should not run more queries than this.');
@@ -180,14 +180,14 @@ class DocsPageTest extends TestCase
         $repository = Repository::factory()->ready()->create();
         Document::factory()->for($repository)->overview()->create();
         Document::factory()->for($repository)->create(['slug' => 'app-http', 'title' => 'app/Http']);
-        $url = "/repositories/{$repository->id}/docs/app-http";
+        $url = "/repositories/{$repository->getRouteKey()}/docs/app-http";
 
         $first = $this->get($url, ['X-Inertia' => 'true', 'X-Inertia-Version' => $this->inertiaVersion()]);
         $onceProps = $first->json('onceProps');
         $this->assertSame(['completeness', 'last_update', 'navigation', 'workspace'], collect($onceProps)->pluck('prop')->sort()->values()->all());
         $this->assertNotNull($first->json('props.workspace'));
 
-        $second = $this->get("/repositories/{$repository->id}/docs", [
+        $second = $this->get("/repositories/{$repository->getRouteKey()}/docs", [
             'X-Inertia' => 'true',
             'X-Inertia-Version' => $this->inertiaVersion(),
             'X-Inertia-Except-Once-Props' => implode(',', array_keys($onceProps)),
@@ -205,9 +205,9 @@ class DocsPageTest extends TestCase
         Document::factory()->for($repository)->overview()->create();
         $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => $this->inertiaVersion()];
 
-        $before = $this->get("/repositories/{$repository->id}/docs", $headers);
+        $before = $this->get("/repositories/{$repository->getRouteKey()}/docs", $headers);
         Document::factory()->for($repository)->create(['slug' => 'app-http', 'title' => 'app/Http']);
-        $after = $this->get("/repositories/{$repository->id}/docs", [
+        $after = $this->get("/repositories/{$repository->getRouteKey()}/docs", [
             ...$headers,
             'X-Inertia-Except-Once-Props' => implode(',', array_keys($before->json('onceProps'))),
         ]);
@@ -245,7 +245,7 @@ class DocsPageTest extends TestCase
             'kind' => $kind,
             'group' => $group,
             'is_stale' => false,
-            'href' => $slug === 'overview' ? "/repositories/{$repository->id}/docs" : "/repositories/{$repository->id}/docs/{$slug}",
+            'href' => $slug === 'overview' ? "/repositories/{$repository->getRouteKey()}/docs" : "/repositories/{$repository->getRouteKey()}/docs/{$slug}",
         ];
     }
 }

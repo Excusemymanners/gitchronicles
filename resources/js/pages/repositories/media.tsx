@@ -100,7 +100,7 @@ export default function RepositoriesMedia({ repository, media }: Props) {
                 <h1 className="font-brand text-2xl font-bold tracking-tight text-ink">{t('media.title')}</h1>
 
                 {media.can_generate && (
-                    <Form action={`/repositories/${repository.id}/media/generate`} method="post" options={{ preserveScroll: true }}>
+                    <Form action={`${repository.path}/media/generate`} method="post" options={{ preserveScroll: true }}>
                         {({ processing }) => (
                             <button
                                 type="submit"
@@ -146,7 +146,7 @@ export default function RepositoriesMedia({ repository, media }: Props) {
                 </div>
             ) : (
                 <div className="mt-8 flex flex-col gap-10">
-                    {video && <VideoSection key={video.language} video={video} repositoryName={repository.full_name} mediaHref={`/repositories/${repository.id}/media`} languageSwitch={languageSwitch} />}
+                    {video && <VideoSection key={video.language} video={video} repositoryName={repository.full_name} mediaHref={`${repository.path}/media`} languageSwitch={languageSwitch} />}
                     {media.slides && <SlidesSection slides={media.slides} />}
                 </div>
             )}

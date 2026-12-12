@@ -14,7 +14,7 @@ export type DocumentLink = {
     group: string | null;
     /** Adevărat când pagina e depășită (codul s-a schimbat și Claude n-a putut-o rescrie) sau e scrisă automat în locul celei cu AI. */
     is_stale: boolean;
-    /** Adresa paginii, de exemplu „/repositories/1/docs/app-http”. */
+    /** Adresa paginii, de exemplu „/repositories/owner/name/docs/app-http”. */
     href: string;
 };
 

@@ -2,7 +2,7 @@ import { Form } from '@inertiajs/react';
 import { useI18n } from '@/hooks/use-i18n';
 
 type Props = {
-    repositoryId: number;
+    repositoryPath: string;
     /** „Rulează din nou” când există deja un raport, „Rulează analiza” altfel. */
     hasReport: boolean;
 };
@@ -11,11 +11,11 @@ type Props = {
  * Butonul care pune analiza în coadă (doar pentru utilizatorii autentificați, RepositoryPolicy::runConsulting).
  * E un formular obișnuit: serverul răspunde cu o redirecționare înapoi pe pagină, care apoi urmărește analiza.
  */
-export default function RunAnalysisButton({ repositoryId, hasReport }: Props) {
+export default function RunAnalysisButton({ repositoryPath, hasReport }: Props) {
     const { t } = useI18n();
 
     return (
-        <Form action={`/repositories/${repositoryId}/consulting`} method="post" options={{ preserveScroll: true }}>
+        <Form action={`${repositoryPath}/consulting`} method="post" options={{ preserveScroll: true }}>
             {({ processing }) => (
                 <button
                     type="submit"

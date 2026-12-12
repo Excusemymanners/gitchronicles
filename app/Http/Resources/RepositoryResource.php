@@ -23,7 +23,7 @@ class RepositoryResource extends JsonResource
      *
      * "is_processing" tells the page to keep refreshing itself (RepositoryStatus::isProcessing()).
      *
-     * @return array{id: int, url: string, owner: string, name: string, full_name: string, description: string|null, status: string, status_label: string, is_processing: bool, default_branch: string|null, last_sha: string|null, error: string|null, cloned_at: string|null, analyzed_at: string|null, documented_at: string|null, created_at: string}
+     * @return array{id: int, url: string, owner: string, name: string, full_name: string, path: string, description: string|null, status: string, status_label: string, is_processing: bool, default_branch: string|null, last_sha: string|null, error: string|null, cloned_at: string|null, analyzed_at: string|null, documented_at: string|null, created_at: string}
      */
     public function toArray(Request $request): array
     {
@@ -33,6 +33,8 @@ class RepositoryResource extends JsonResource
             'owner' => $this->owner,
             'name' => $this->name,
             'full_name' => "{$this->owner}/{$this->name}",
+            // The address of its page ("/repositories/owner/name"): the base of every link the pages build.
+            'path' => route('repositories.show', $this->resource, absolute: false),
             'description' => $this->description,
             'status' => $this->status->value,
             'status_label' => $this->status->label(),

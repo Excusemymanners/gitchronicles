@@ -72,6 +72,7 @@ class HomePageTest extends TestCase
                 'owner' => 'laravel',
                 'name' => 'framework',
                 'full_name' => 'laravel/framework',
+                'path' => '/repositories/laravel/framework',
                 'description' => null,
                 'status' => 'pending',
                 'status_label' => 'Queued',

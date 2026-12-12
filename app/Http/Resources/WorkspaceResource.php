@@ -172,7 +172,7 @@ class WorkspaceResource extends JsonResource
             'poster' => $video->file('poster') === null
                 ? null
                 : StaticExport::fileUrl(
-                    route('repositories.media.poster', ['repository' => $this->id, 'lang' => $video->language->value, 'v' => $video->generated_at?->timestamp], absolute: false),
+                    route('repositories.media.poster', ['repository' => $this->resource, 'lang' => $video->language->value, 'v' => $video->generated_at?->timestamp], absolute: false),
                     "poster-{$video->language->value}.jpg",
                 ),
             'duration_ms' => $video->status === MediaStatus::Ready ? $video->duration_ms : null,

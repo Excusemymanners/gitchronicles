@@ -65,8 +65,9 @@ trait RendersRepositoryPage
             'can_check_updates' => $request->user()?->can('checkUpdates', $repository) ?? false,
             'can_regenerate' => $request->user()?->can('regenerate', $repository) ?? false,
             'last_update' => Inertia::once(fn () => $this->lastUpdateOf($repository))->as("last_update:{$version}"),
+            // "v2": the links became "/repositories/owner/name"; a workspace cached with the numeric links is not reused.
             'workspace' => Inertia::once(fn () => Cache::remember(
-                "workspace:{$repository->id}:{$version}",
+                "workspace:v2:{$repository->id}:{$version}",
                 now()->addHour(),
                 fn () => WorkspaceResource::make($repository)->resolve(),
             ))->as("workspace:{$version}"),

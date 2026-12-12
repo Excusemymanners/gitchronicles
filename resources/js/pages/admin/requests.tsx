@@ -16,7 +16,8 @@ type RequestRow = {
     emails: string[];
     created_at: string;
     closed_at: string | null;
-    repository_id: number | null;
+    /** The address of the repository's page, once it exists. */
+    repository_path: string | null;
     token: string;
     can_reject: boolean;
     can_retry: boolean;
@@ -115,9 +116,9 @@ function RequestItem({ row }: { row: RequestRow }) {
                 >
                     {t("requests.admin.openStatus")}
                 </a>
-                {row.repository_id !== null && (
+                {row.repository_path !== null && (
                     <a
-                        href={`/repositories/${row.repository_id}`}
+                        href={row.repository_path}
                         className={`rounded-md text-accent hover:underline ${focusRing}`}
                     >
                         {t("requests.admin.openRepository")}

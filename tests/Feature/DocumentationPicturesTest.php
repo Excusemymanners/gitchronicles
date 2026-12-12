@@ -86,17 +86,17 @@ MD);
         Storage::disk('local')->put("repositories/{$repository->id}/docs/logo.png", $this->png(300, 200));
         app(ReadmeShowcase::class)->collect($repository);
 
-        $response = $this->get("/repositories/{$repository->id}/docs/pictures/readme-1");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/docs/pictures/readme-1");
 
         $response->assertOk();
         $response->assertHeader('Content-Type', 'image/png');
         $response->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->assertStringContainsString('max-age', (string) $response->headers->get('Cache-Control'));
 
-        $this->get("/repositories/{$repository->id}/docs/pictures/readme-1", ['If-None-Match' => $response->headers->get('ETag')])->assertStatus(304);
-        $this->get("/repositories/{$repository->id}/docs/pictures/readme-9")->assertNotFound();
-        $this->get("/repositories/{$repository->id}/docs/pictures/github-page")->assertNotFound();
-        $this->get("/repositories/{$repository->id}/docs/pictures/..%2F..%2F.env")->assertNotFound();
+        $this->get("/repositories/{$repository->getRouteKey()}/docs/pictures/readme-1", ['If-None-Match' => $response->headers->get('ETag')])->assertStatus(304);
+        $this->get("/repositories/{$repository->getRouteKey()}/docs/pictures/readme-9")->assertNotFound();
+        $this->get("/repositories/{$repository->getRouteKey()}/docs/pictures/github-page")->assertNotFound();
+        $this->get("/repositories/{$repository->getRouteKey()}/docs/pictures/..%2F..%2F.env")->assertNotFound();
     }
 
     public function test_pictures_of_an_older_commit_are_not_shown_after_a_new_commit(): void
@@ -108,7 +108,7 @@ MD);
         $repository->update(['last_sha' => str_repeat('f', 40)]);
 
         $this->assertNull(app(ReadmeShowcase::class)->manifest($repository->fresh()));
-        $this->get("/repositories/{$repository->id}/docs/pictures/readme-1")->assertNotFound();
+        $this->get("/repositories/{$repository->getRouteKey()}/docs/pictures/readme-1")->assertNotFound();
     }
 
     public function test_a_module_page_gets_its_neighbourhood_with_at_most_six_a_side(): void
@@ -133,7 +133,7 @@ MD);
         $this->assertSame(2, $visuals['neighbourhood']['more_incoming']);
         $this->assertSame(19, $visuals['neighbourhood']['incoming'][0]['weight']);
         $this->assertNull($visuals['neighbourhood']['incoming'][0]['href']);
-        $this->assertSame([['path' => 'app/Models', 'weight' => 5, 'href' => "/repositories/{$repository->id}/docs/app-models"]], $visuals['neighbourhood']['outgoing']);
+        $this->assertSame([['path' => 'app/Models', 'weight' => 5, 'href' => "/repositories/{$repository->getRouteKey()}/docs/app-models"]], $visuals['neighbourhood']['outgoing']);
         $this->assertNull($visuals['facts']);
     }
 
@@ -145,16 +145,16 @@ MD);
         Document::factory()->for($repository)->overview()->create();
         Document::factory()->for($repository)->readme()->create(['markdown' => "# Acme\n\nIntro.\n\n## How it solves it\n\nWith modules.\n\n## Tests\n\nRun them."]);
 
-        $this->get("/repositories/{$repository->id}/docs")->assertInertia(fn ($page) => $page
+        $this->get("/repositories/{$repository->getRouteKey()}/docs")->assertInertia(fn ($page) => $page
             ->where('visuals.commit', self::SHA)
             ->where('visuals.pictures.0.alt', 'Logo')
             ->where('visuals.description.sections.1.heading', 'Features')
-            ->where('visuals.description.sections.0.markdown', '![Logo](/repositories/'.$repository->id.'/docs/pictures/readme-1?v=abc1234#300x200)')
+            ->where('visuals.description.sections.0.markdown', '![Logo](/repositories/'.$repository->getRouteKey().'/docs/pictures/readme-1?v=abc1234#300x200)')
             ->where('visuals.gallery', [])
-            ->where('visuals.pictures.0.url', "/repositories/{$repository->id}/docs/pictures/readme-1?v=abc1234")
+            ->where('visuals.pictures.0.url', "/repositories/{$repository->getRouteKey()}/docs/pictures/readme-1?v=abc1234")
             ->where('visuals.capture', null));
 
-        $response = $this->get("/repositories/{$repository->id}/docs/readme.zip");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/docs/readme.zip");
 
         $response->assertOk();
         $response->assertHeader('Content-Type', 'application/zip');
@@ -180,7 +180,7 @@ MD);
         $this->assertStringContainsString('### Features', $readme);
         $this->assertStringContainsString('Fast.', $readme);
         $this->assertStringContainsString('## How it solves it', $readme);
-        $this->get("/repositories/{$repository->id}/docs/readme.md")->assertOk();
+        $this->get("/repositories/{$repository->getRouteKey()}/docs/readme.md")->assertOk();
     }
 
     public function test_the_architecture_diagram_goes_after_how_it_solves_it_and_the_opening_picture_is_the_capture(): void
@@ -200,7 +200,7 @@ MD);
         file_put_contents("{$folder}/landmarks.json", json_encode(['version' => GitHubCapture::VERSION, 'captured_at' => '2026-11-12T11:39:06Z', 'landmarks' => ['name' => ['text' => 'x', 'x' => 0, 'y' => 0, 'w' => 1, 'h' => 1]], 'tiles' => [['file' => 'page-00.png', 'y' => 0, 'height' => 1200]]]));
         Document::factory()->for($repository)->readme()->create(['markdown' => "# Acme\n\nIntro.\n\n## How it solves it\n\nWith modules.\n\n## Tests\n\nRun them."]);
 
-        $zip = $this->get("/repositories/{$repository->id}/docs/readme.zip");
+        $zip = $this->get("/repositories/{$repository->getRouteKey()}/docs/readme.zip");
         $path = tempnam(sys_get_temp_dir(), 'zip-test');
         file_put_contents($path, $zip->getContent());
         $archive = new ZipArchive;
@@ -216,7 +216,7 @@ MD);
         $this->assertStringContainsString('*The repository on GitHub, captured 2026-11-12*', $readme);
         $this->assertLessThan(strpos($readme, 'Intro.'), strpos($readme, 'images/github-page.png'));
 
-        $picture = $this->get("/repositories/{$repository->id}/docs/pictures/github-page");
+        $picture = $this->get("/repositories/{$repository->getRouteKey()}/docs/pictures/github-page");
         $picture->assertOk();
         $picture->assertHeader('Content-Type', 'image/png');
     }

@@ -109,8 +109,11 @@ function fenceLabel(codeProps: { className?: string }, meta: unknown): string | 
     return [language, title].filter(Boolean).join('  ') || null;
 }
 
-/** A picture the app itself stored for the repository ("/repositories/1/docs/pictures/readme-2?v=abc1234#800x600"). */
-const STORED_PICTURE = /^\/repositories\/\d+\/docs\/pictures\/[a-z0-9-]+(\?v=[0-9a-f]+)?(#\d+x\d+)?$/;
+/**
+ * A picture the app itself stored for the repository ("/repositories/owner/name/docs/pictures/readme-2?v=abc1234#800x600"),
+ * or one in the old numeric form ("/repositories/1/docs/pictures/…") that pages written before still hold.
+ */
+const STORED_PICTURE = /^\/repositories\/(\d+|[A-Za-z0-9-]+\/[A-Za-z0-9._-]+)\/docs\/pictures\/[a-z0-9-]+(\?v=[0-9a-f]+)?(#\d+x\d+)?$/;
 
 /**
  * Shows a stored README picture, lazily, with the size from the "#WxH" end of its address so the space is reserved.

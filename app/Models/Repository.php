@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * A public GitHub repository: one record per repository (the URL is unique),
@@ -30,6 +31,9 @@ use Illuminate\Support\Facades\Storage;
  *
  * The clone lives in storage/app/private/repositories/{id} and is deleted together with the record.
  * So is the search index of its code (Faza 8, CodeSearch::forget()).
+ *
+ * Its pages are addressed by "owner/name" (/repositories/heygen-com/hyperframes), not by the id: getRouteKey()
+ * and resolveRouteBinding(). The old numeric addresses redirect (RedirectNumericRepositoryUrls).
  */
 #[Fillable([
     'url', 'owner', 'name', 'description', 'status', 'default_branch', 'last_sha', 'error',
@@ -39,6 +43,12 @@ class Repository extends Model
 {
     /** @use HasFactory<RepositoryFactory> */
     use HasFactory;
+
+    /**
+     * The {repository} of a route: "owner/name" as on GitHub (one slash, so the parameter spans two segments).
+     * Owner: GitHub's username characters; name: letters, digits, ".", "_" and "-" (see GitHubUrl).
+     */
+    public const ROUTE_PATTERN = '[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}';
 
     /**
      * Delete the clone, the search index of its code and the presentation media together with the
@@ -239,6 +249,53 @@ class Repository extends Model
             ->whereNotNull('to_sha')
             ->latest('id')
             ->first();
+    }
+
+    /**
+     * The repository's part of its page addresses: "owner/name", as GitHub writes it
+     * (/repositories/heygen-com/hyperframes/timeline). route('repositories.x', $repository) uses it.
+     */
+    public function getRouteKey(): string
+    {
+        return "{$this->owner}/{$this->name}";
+    }
+
+    /**
+     * The {repository} of a route ("owner/name", see ROUTE_PATTERN). Another bound field keeps the default lookup.
+     *
+     * @param  mixed  $value
+     * @param  string|null  $field
+     */
+    public function resolveRouteBinding($value, $field = null): ?self
+    {
+        if ($field !== null) {
+            return parent::resolveRouteBinding($value, $field);
+        }
+
+        return static::findBySlug((string) $value);
+    }
+
+    /**
+     * The repository of an address "owner/name", in any case (GitHub ignores case too).
+     *
+     * The canonical URL (unique, lowercase) finds it through its index. owner and name come from that URL, so they are
+     * unique too; a row whose URL is not canonical is still found by its owner and name, and if two rows ever share
+     * them, the oldest one (the lowest id) wins, so an address always opens the same page.
+     */
+    public static function findBySlug(string $slug): ?self
+    {
+        if (preg_match('~\A'.self::ROUTE_PATTERN.'\z~', $slug) !== 1) {
+            return null;
+        }
+
+        [$owner, $name] = explode('/', Str::lower($slug), 2);
+
+        return static::firstWhere('url', "https://github.com/{$owner}/{$name}")
+            ?? static::query()
+                ->whereRaw('lower(owner) = ?', [$owner])
+                ->whereRaw('lower(name) = ?', [$name])
+                ->orderBy('id')
+                ->first();
     }
 
     /**

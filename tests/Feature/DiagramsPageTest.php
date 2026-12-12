@@ -34,7 +34,7 @@ class DiagramsPageTest extends TestCase
         ]]);
         Diagram::factory()->flow()->for($repository)->create(['source_sha' => $sha]);
 
-        $response = $this->get("/repositories/{$repository->id}/diagrams");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/diagrams");
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
@@ -60,7 +60,7 @@ class DiagramsPageTest extends TestCase
             'meta' => ['title' => 'Containers', 'unconnected' => ['portable']],
         ]);
 
-        $this->get("/repositories/{$repository->id}/diagrams")
+        $this->get("/repositories/{$repository->getRouteKey()}/diagrams")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('diagrams.container', null)
@@ -79,7 +79,7 @@ class DiagramsPageTest extends TestCase
             'nodes' => ['m1' => 'app/Http', 'm2' => 'app/Small'],
         ]]);
 
-        $response = $this->get("/repositories/{$repository->id}/diagrams");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/diagrams");
 
         $response->assertInertia(fn (Assert $page) => $page
             ->where('diagrams.layers.modules', ['m1' => ['path' => 'app/Http', 'slug' => 'app-Http']])
@@ -97,7 +97,7 @@ class DiagramsPageTest extends TestCase
             'interpretation' => ['source' => 'ai', 'reading' => 'It reads.', 'worth' => 'Worth it.', 'model' => 'claude-opus-5-5', 'input_hash' => 'secret'],
         ]]);
 
-        $this->get("/repositories/{$repository->id}/diagrams")->assertInertia(fn (Assert $page) => $page
+        $this->get("/repositories/{$repository->getRouteKey()}/diagrams")->assertInertia(fn (Assert $page) => $page
             ->where('diagrams.layers.findings.core.0.module', 'app/Models')
             ->where('diagrams.layers.evidence.0.imports', 3)
             ->where('diagrams.layers.evidence.0.examples.0.url', "https://github.com/acme/shop/blob/{$sha}/app/Http/A%20b.php")
@@ -111,7 +111,7 @@ class DiagramsPageTest extends TestCase
         $repository = Repository::factory()->ready()->create();
         Diagram::factory()->for($repository)->create(['meta' => ['title' => 'Layers']]);
 
-        $this->get("/repositories/{$repository->id}/diagrams")->assertInertia(fn (Assert $page) => $page
+        $this->get("/repositories/{$repository->getRouteKey()}/diagrams")->assertInertia(fn (Assert $page) => $page
             ->where('diagrams.layers.findings', null)
             ->where('diagrams.layers.evidence', [])
             ->where('diagrams.layers.interpretation', null)
@@ -144,7 +144,7 @@ class DiagramsPageTest extends TestCase
             ],
         ]);
 
-        $this->get("/repositories/{$repository->id}/diagrams")->assertInertia(fn (Assert $page) => $page
+        $this->get("/repositories/{$repository->getRouteKey()}/diagrams")->assertInertia(fn (Assert $page) => $page
             ->where('diagrams.overview.reading', 'Start at the web app.')
             ->where('diagrams.overview.source', 'ai')
             ->where('diagrams.overview.dropped', 1)
@@ -161,7 +161,7 @@ class DiagramsPageTest extends TestCase
     {
         $repository = Repository::factory()->ready()->create();
 
-        $response = $this->get("/repositories/{$repository->id}/diagrams");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/diagrams");
 
         $response->assertInertia(fn (Assert $page) => $page
             ->where('diagrams', [
@@ -178,12 +178,12 @@ class DiagramsPageTest extends TestCase
         Diagram::factory()->for($repository)->create(['type' => DiagramType::Component]);
         Diagram::factory()->for($repository)->create();
 
-        $response = $this->get("/repositories/{$repository->id}");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}");
 
         // The Overview's "Explore" card draws its thumbnail from the workspace's architecture element.
         $response->assertInertia(fn (Assert $page) => $page
             ->where('workspace.elements.architecture.type', 'layers')
-            ->where('workspace.elements.architecture.href', "/repositories/{$repository->id}/diagrams#straturi")
+            ->where('workspace.elements.architecture.href', "/repositories/{$repository->getRouteKey()}/diagrams#straturi")
             ->where('showcase.diagram_count', 2)
         );
     }
@@ -193,7 +193,7 @@ class DiagramsPageTest extends TestCase
         $repository = Repository::factory()->ready()->create();
         Diagram::factory()->create();
 
-        $response = $this->get("/repositories/{$repository->id}/diagrams");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/diagrams");
 
         $response->assertInertia(fn (Assert $page) => $page->where('diagrams.layers', null));
     }

@@ -67,7 +67,7 @@ class FactsCollectorTest extends TestCase
         $this->assertStringNotContainsString('img.shields.io', $facts->sources['README.md']['text']);
         $this->assertStringContainsString('coș de cumpărături și plăți online', $facts->sources['README.md']['text']);
         $this->assertSame('https://github.com/acme/magazin/blob/'.str_repeat('a', 40).'/README.md', $facts->sources['README.md']['url']);
-        $this->assertSame("/repositories/{$repository->id}/docs", $facts->sources['Despre proiect']['url']);
+        $this->assertSame("/repositories/{$repository->getRouteKey()}/docs", $facts->sources['Despre proiect']['url']);
         $this->assertStringContainsString("Main language: PHP\nLicense: Apache-2.0\nTopics: shop", $facts->sources['GitHub']['text']);
         // The star count changes daily: it must not be part of the text that decides a new AI call or a new render.
         $this->assertStringNotContainsString('42', $facts->sources['GitHub']['text']);

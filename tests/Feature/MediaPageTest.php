@@ -27,7 +27,7 @@ class MediaPageTest extends TestCase
     {
         $repository = Repository::factory()->ready()->create();
 
-        $response = $this->get("/repositories/{$repository->id}/media");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/media");
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
@@ -52,7 +52,7 @@ class MediaPageTest extends TestCase
         ]);
         $version = now()->timestamp;
 
-        $response = $this->get("/repositories/{$repository->id}/media");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/media");
 
         $response->assertInertia(fn (Assert $page) => $page
             ->where('media.is_working', false)
@@ -68,10 +68,10 @@ class MediaPageTest extends TestCase
                 'language' => 'ro',
                 'language_label' => 'Română',
                 'capture_note' => null,
-                'src' => "/repositories/{$repository->id}/media/video?lang=ro&v={$version}",
-                'poster' => "/repositories/{$repository->id}/media/poster?lang=ro&v={$version}",
-                'captions' => "/repositories/{$repository->id}/media/captions?lang=ro&v={$version}",
-                'download' => "/repositories/{$repository->id}/media/download/mp4?lang=ro",
+                'src' => "/repositories/{$repository->getRouteKey()}/media/video?lang=ro&v={$version}",
+                'poster' => "/repositories/{$repository->getRouteKey()}/media/poster?lang=ro&v={$version}",
+                'captions' => "/repositories/{$repository->getRouteKey()}/media/captions?lang=ro&v={$version}",
+                'download' => "/repositories/{$repository->getRouteKey()}/media/download/mp4?lang=ro",
                 'writer' => 'ai',
                 'note' => null,
                 'voice' => 'Piper · ro_RO-mihai-medium',
@@ -89,7 +89,7 @@ class MediaPageTest extends TestCase
         MediaAsset::factory()->for($repository)->create(['kind' => 'video', 'status' => 'running', 'source_sha' => str_repeat('b', 40)]);
         MediaAsset::factory()->for($repository)->readySlides()->create(['source_sha' => str_repeat('a', 40)]);
 
-        $response = $this->get("/repositories/{$repository->id}/media");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/media");
 
         $response->assertInertia(fn (Assert $page) => $page
             ->where('media.is_working', true)
@@ -101,14 +101,14 @@ class MediaPageTest extends TestCase
             ->where('media.slides.is_stale', true)
             ->where('media.slides.titles', ['magazin', 'Ce face'])
             ->where('media.slides.downloads', [
-                'pdf' => "/repositories/{$repository->id}/media/download/pdf",
-                'pptx' => "/repositories/{$repository->id}/media/download/pptx",
+                'pdf' => "/repositories/{$repository->getRouteKey()}/media/download/pdf",
+                'pptx' => "/repositories/{$repository->getRouteKey()}/media/download/pptx",
             ])
         );
 
         MediaAsset::query()->update(['status' => 'failed', 'error' => 'Randarea video-ului a eșuat.']);
 
-        $this->get("/repositories/{$repository->id}/media")->assertInertia(fn (Assert $page) => $page
+        $this->get("/repositories/{$repository->getRouteKey()}/media")->assertInertia(fn (Assert $page) => $page
             ->where('media.is_working', false)
             ->where('media.videos.0.error', 'Randarea video-ului a eșuat.')
             ->where('media.slides.downloads', ['pdf' => null, 'pptx' => null])
@@ -125,12 +125,12 @@ class MediaPageTest extends TestCase
             'meta' => ['capture' => ['reason' => StoredMessage::make('media.capture.timeout')]],
         ]);
 
-        $this->withUnencryptedCookie(SetLocale::COOKIE, 'en')->get("/repositories/{$repository->id}/media")->assertInertia(fn (Assert $page) => $page
+        $this->withUnencryptedCookie(SetLocale::COOKIE, 'en')->get("/repositories/{$repository->getRouteKey()}/media")->assertInertia(fn (Assert $page) => $page
             ->where('media.videos.0.error', 'The video could not be rendered. The details are in the application log.')
             ->where('media.videos.0.capture_note', 'The GitHub page loaded too slowly when the video was made.')
         );
 
-        $this->withUnencryptedCookie(SetLocale::COOKIE, 'ro')->get("/repositories/{$repository->id}/media")->assertInertia(fn (Assert $page) => $page
+        $this->withUnencryptedCookie(SetLocale::COOKIE, 'ro')->get("/repositories/{$repository->getRouteKey()}/media")->assertInertia(fn (Assert $page) => $page
             ->where('media.videos.0.error', 'Randarea video-ului a eșuat. Detaliile sunt în jurnalul aplicației.')
             ->where('media.videos.0.capture_note', 'Pagina de GitHub s-a încărcat prea încet când s-a generat video-ul.')
         );
@@ -141,7 +141,7 @@ class MediaPageTest extends TestCase
         $repository = Repository::factory()->ready()->create();
         MediaAsset::factory()->for($repository)->create();
 
-        $response = $this->get("/repositories/{$repository->id}/media");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/media");
 
         $response->assertInertia(fn (Assert $page) => $page
             ->reloadOnly('media', fn (Assert $reload) => $reload
@@ -158,8 +158,8 @@ class MediaPageTest extends TestCase
         MediaAsset::factory()->for($repository)->readyVideo()->create();
         Storage::disk('local')->put("media/{$repository->id}/video.mp4", '0123456789');
 
-        $whole = $this->get("/repositories/{$repository->id}/media/video");
-        $range = $this->get("/repositories/{$repository->id}/media/video", ['Range' => 'bytes=2-5']);
+        $whole = $this->get("/repositories/{$repository->getRouteKey()}/media/video");
+        $range = $this->get("/repositories/{$repository->getRouteKey()}/media/video", ['Range' => 'bytes=2-5']);
 
         $whole->assertOk();
         $whole->assertHeader('Content-Type', 'video/mp4');
@@ -178,8 +178,8 @@ class MediaPageTest extends TestCase
         Storage::disk('local')->put("media/{$repository->id}/poster.jpg", 'jpeg');
         Storage::disk('local')->put("media/{$repository->id}/captions.vtt", "WEBVTT\n");
 
-        $this->get("/repositories/{$repository->id}/media/poster")->assertOk()->assertHeader('Content-Type', 'image/jpeg');
-        $captions = $this->get("/repositories/{$repository->id}/media/captions");
+        $this->get("/repositories/{$repository->getRouteKey()}/media/poster")->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $captions = $this->get("/repositories/{$repository->getRouteKey()}/media/captions");
 
         $captions->assertOk();
         $this->assertStringStartsWith('text/vtt', $captions->headers->get('Content-Type'));
@@ -206,7 +206,7 @@ class MediaPageTest extends TestCase
         MediaAsset::factory()->for($repository)->readySlides()->create();
         Storage::disk('local')->put("media/{$repository->id}/{$file}", 'content');
 
-        $response = $this->get("/repositories/{$repository->id}/media/download/{$format}");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/media/download/{$format}");
 
         $response->assertOk();
         $response->assertDownload($downloadName);
@@ -221,12 +221,12 @@ class MediaPageTest extends TestCase
         Storage::disk('local')->put("media/{$repository->id}/video.mp4", 'an older video');
         Storage::disk('local')->put('repositories/secret.txt', 'secret');
 
-        $this->get("/repositories/{$repository->id}/media/video")->assertNotFound();
-        $this->get("/repositories/{$repository->id}/media/download/mp4")->assertNotFound();
-        $this->get("/repositories/{$repository->id}/media/download/pdf")->assertNotFound();
-        $this->get("/repositories/{$repository->id}/media/download/zip")->assertNotFound();
-        $this->get("/repositories/{$repository->id}/media/download/..%2F..%2Frepositories%2Fsecret.txt")->assertNotFound();
-        $this->get("/repositories/{$other->id}/media/poster")->assertNotFound();
+        $this->get("/repositories/{$repository->getRouteKey()}/media/video")->assertNotFound();
+        $this->get("/repositories/{$repository->getRouteKey()}/media/download/mp4")->assertNotFound();
+        $this->get("/repositories/{$repository->getRouteKey()}/media/download/pdf")->assertNotFound();
+        $this->get("/repositories/{$repository->getRouteKey()}/media/download/zip")->assertNotFound();
+        $this->get("/repositories/{$repository->getRouteKey()}/media/download/..%2F..%2Frepositories%2Fsecret.txt")->assertNotFound();
+        $this->get("/repositories/{$other->getRouteKey()}/media/poster")->assertNotFound();
         $this->get('/repositories/999/media/video')->assertNotFound();
     }
 
@@ -238,18 +238,18 @@ class MediaPageTest extends TestCase
         MediaAsset::factory()->for($repository)->create(['kind' => 'slides', 'status' => 'running']);
         $version = now()->timestamp;
 
-        $response = $this->get("/repositories/{$repository->id}");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}");
 
         $response->assertInertia(fn (Assert $page) => $page
             ->where('workspace.elements.video', [
-                'href' => "/repositories/{$repository->id}/media",
+                'href' => "/repositories/{$repository->getRouteKey()}/media",
                 'status' => 'ready',
                 'status_label' => 'Ready',
-                'poster' => "/repositories/{$repository->id}/media/poster?lang=ro&v={$version}",
+                'poster' => "/repositories/{$repository->getRouteKey()}/media/poster?lang=ro&v={$version}",
                 'duration_ms' => 31200,
             ])
             ->where('workspace.elements.slides', [
-                'href' => "/repositories/{$repository->id}/media#slide-uri",
+                'href' => "/repositories/{$repository->getRouteKey()}/media#slide-uri",
                 'status' => 'running',
                 'status_label' => 'Generating',
                 'slide_count' => null,
@@ -259,8 +259,8 @@ class MediaPageTest extends TestCase
                 'title' => 'Presentation',
                 'count' => null,
                 'chapters' => [
-                    ['label' => 'Video', 'href' => "/repositories/{$repository->id}/media", 'count' => null],
-                    ['label' => 'Slides', 'href' => "/repositories/{$repository->id}/media#slide-uri", 'count' => null],
+                    ['label' => 'Video', 'href' => "/repositories/{$repository->getRouteKey()}/media", 'count' => null],
+                    ['label' => 'Slides', 'href' => "/repositories/{$repository->getRouteKey()}/media#slide-uri", 'count' => null],
                 ],
                 'folders' => [],
             ])
@@ -272,7 +272,7 @@ class MediaPageTest extends TestCase
         $repository = Repository::factory()->ready()->create();
         MediaAsset::factory()->for($repository)->readySlides()->create();
 
-        $this->get("/repositories/{$repository->id}")->assertInertia(fn (Assert $page) => $page
+        $this->get("/repositories/{$repository->getRouteKey()}")->assertInertia(fn (Assert $page) => $page
             ->where('workspace.elements.slides.slide_count', 2)
             ->where('workspace.elements.video', null)
         );
@@ -289,7 +289,7 @@ class MediaPageTest extends TestCase
         Storage::disk('local')->put("media/{$repository->id}/video-en.mp4", 'english');
         Storage::disk('local')->put("media/{$repository->id}/video.mp4", 'romana');
 
-        $response = $this->get("/repositories/{$repository->id}/media");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/media");
 
         $response->assertInertia(fn (Assert $page) => $page
             ->where('media.default_language', 'en')
@@ -302,11 +302,11 @@ class MediaPageTest extends TestCase
         );
 
         // Each language has its own file; without "lang" the default language is served.
-        $this->assertSame('english', $this->get("/repositories/{$repository->id}/media/video?lang=en")->streamedContent());
-        $this->assertSame('romana', $this->get("/repositories/{$repository->id}/media/video?lang=ro")->streamedContent());
-        $this->assertSame('english', $this->get("/repositories/{$repository->id}/media/video")->streamedContent());
-        $this->get("/repositories/{$repository->id}/media/download/mp4?lang=en")->assertDownload("{$repository->owner}-{$repository->name}-en-video.mp4");
-        $this->get("/repositories/{$repository->id}/media/video?lang=fr")->assertNotFound();
+        $this->assertSame('english', $this->get("/repositories/{$repository->getRouteKey()}/media/video?lang=en")->streamedContent());
+        $this->assertSame('romana', $this->get("/repositories/{$repository->getRouteKey()}/media/video?lang=ro")->streamedContent());
+        $this->assertSame('english', $this->get("/repositories/{$repository->getRouteKey()}/media/video")->streamedContent());
+        $this->get("/repositories/{$repository->getRouteKey()}/media/download/mp4?lang=en")->assertDownload("{$repository->owner}-{$repository->name}-en-video.mp4");
+        $this->get("/repositories/{$repository->getRouteKey()}/media/video?lang=fr")->assertNotFound();
     }
 
     public function test_a_logged_in_user_starts_the_generation_and_the_page_shows_it_waiting(): void
@@ -316,23 +316,23 @@ class MediaPageTest extends TestCase
         MediaAsset::factory()->for($repository)->readyVideo()->create(['language' => 'ro', 'status' => 'failed', 'error' => 'Randarea video-ului a eșuat.']);
         $user = User::factory()->create();
 
-        $this->get("/repositories/{$repository->id}/media")->assertInertia(fn (Assert $page) => $page->where('media.can_generate', false));
-        $this->actingAs($user)->get("/repositories/{$repository->id}/media")->assertInertia(fn (Assert $page) => $page->where('media.can_generate', true));
+        $this->get("/repositories/{$repository->getRouteKey()}/media")->assertInertia(fn (Assert $page) => $page->where('media.can_generate', false));
+        $this->actingAs($user)->get("/repositories/{$repository->getRouteKey()}/media")->assertInertia(fn (Assert $page) => $page->where('media.can_generate', true));
 
-        $response = $this->actingAs($user)->post("/repositories/{$repository->id}/media/generate");
+        $response = $this->actingAs($user)->post("/repositories/{$repository->getRouteKey()}/media/generate");
 
-        $response->assertRedirect("/repositories/{$repository->id}/media");
+        $response->assertRedirect("/repositories/{$repository->getRouteKey()}/media");
         Queue::assertPushedOn('media', GenerateMedia::class, fn (GenerateMedia $job): bool => $job->repository->is($repository) && $job->force && ! $job->rewrite);
         // English and Romanian videos and the slides wait at once; the old error is gone.
         $this->assertSame(3, MediaAsset::where('status', 'pending')->whereNull('error')->count());
-        $this->actingAs($user)->get("/repositories/{$repository->id}/media")->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($user)->get("/repositories/{$repository->getRouteKey()}/media")->assertInertia(fn (Assert $page) => $page
             ->where('media.is_working', true)
             ->where('media.can_generate', false)
         );
 
         // While something is waiting or rendering, a second start is refused — also for an administrator.
-        $this->actingAs($user)->post("/repositories/{$repository->id}/media/generate")->assertForbidden();
-        $this->actingAs(User::factory()->create(['is_admin' => true]))->post("/repositories/{$repository->id}/media/generate")->assertForbidden();
+        $this->actingAs($user)->post("/repositories/{$repository->getRouteKey()}/media/generate")->assertForbidden();
+        $this->actingAs(User::factory()->create(['is_admin' => true]))->post("/repositories/{$repository->getRouteKey()}/media/generate")->assertForbidden();
         Queue::assertPushed(GenerateMedia::class, 1);
     }
 
@@ -342,8 +342,8 @@ class MediaPageTest extends TestCase
         $repository = Repository::factory()->ready()->create();
         $processing = Repository::factory()->create(['status' => 'analyzing']);
 
-        $this->post("/repositories/{$repository->id}/media/generate")->assertRedirect('/login');
-        $this->actingAs(User::factory()->create())->post("/repositories/{$processing->id}/media/generate")->assertForbidden();
+        $this->post("/repositories/{$repository->getRouteKey()}/media/generate")->assertRedirect('/login');
+        $this->actingAs(User::factory()->create())->post("/repositories/{$processing->getRouteKey()}/media/generate")->assertForbidden();
 
         Queue::assertNothingPushed();
         $this->assertDatabaseCount('media_assets', 0);

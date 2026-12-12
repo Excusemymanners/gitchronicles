@@ -23,7 +23,7 @@ export default function HotspotsSection({ hotspots }: Props) {
 
     return (
         <UnboxedSection>
-            <HotspotsCard repository={repository} hotspots={hotspots} timelineHref={`/repositories/${repository.id}/timeline#zone-fierbinti`} />
+            <HotspotsCard repository={repository} hotspots={hotspots} timelineHref={`${repository.path}/timeline#zone-fierbinti`} />
         </UnboxedSection>
     );
 }

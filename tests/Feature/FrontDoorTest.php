@@ -362,8 +362,8 @@ class FrontDoorTest extends TestCase
         $this->get('/discover')->assertOk()->assertInertia(fn (Assert $page) => $page->component('discover'));
         $this->get('/login')->assertOk()->assertInertia(fn (Assert $page) => $page->component('auth/login'));
         $this->get('/register')->assertOk()->assertInertia(fn (Assert $page) => $page->component('auth/register'));
-        $this->get("/repositories/{$repository->id}")->assertOk()->assertInertia(fn (Assert $page) => $page->component('repositories/show'));
-        $this->get("/repositories/{$repository->id}/timeline")->assertOk();
+        $this->get("/repositories/{$repository->getRouteKey()}")->assertOk()->assertInertia(fn (Assert $page) => $page->component('repositories/show'));
+        $this->get("/repositories/{$repository->getRouteKey()}/timeline")->assertOk();
     }
 
     public function test_no_get_creates_a_repository(): void

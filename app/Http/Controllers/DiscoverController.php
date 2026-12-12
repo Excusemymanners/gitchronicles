@@ -77,29 +77,29 @@ class DiscoverController extends Controller
     }
 
     /**
-     * The GitChronicle repositories among these entries, as canonical URL => id. A documented repository
+     * The GitChronicle repositories among these entries, as canonical URL => repository. A documented repository
      * is stored with its canonical, lowercase URL, so this is a case-insensitive match of owner/name.
      *
      * @param  list<LeaderboardEntry>  $entries
-     * @return array<string, int>
+     * @return array<string, Repository>
      */
     private function documentedRepositories(array $entries): array
     {
         $urls = array_map(fn (LeaderboardEntry $entry): string => $entry->repository->canonicalUrl(), $entries);
 
-        return Repository::whereIn('url', $urls)->pluck('id', 'url')->all();
+        return Repository::whereIn('url', $urls)->get(['id', 'url', 'owner', 'name'])->keyBy('url')->all();
     }
 
     /**
      * One row of the page.
      *
-     * @param  array<string, int>  $documented
+     * @param  array<string, Repository>  $documented
      * @return array<string, mixed>
      */
     private function entry(LeaderboardEntry $entry, int $position, array $documented): array
     {
         $repository = $entry->repository;
-        $documentedId = $documented[$repository->canonicalUrl()] ?? null;
+        $documentedRepository = $documented[$repository->canonicalUrl()] ?? null;
 
         return [
             'position' => $position,
@@ -114,7 +114,7 @@ class DiscoverController extends Controller
             'age_days' => $entry->ageDays,
             // „Documentează” posts this link to POST /repositories, like the form on the home page.
             'add_url' => $repository->canonicalUrl(),
-            'documentation_url' => $documentedId === null ? null : route('repositories.show', $documentedId, absolute: false),
+            'documentation_url' => $documentedRepository === null ? null : route('repositories.show', $documentedRepository, absolute: false),
         ];
     }
 }

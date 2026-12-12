@@ -25,7 +25,7 @@ class RepositoryWorkspaceTest extends TestCase
     {
         $repository = Repository::factory()->ready()->create();
 
-        $response = $this->get("/repositories/{$repository->id}{$path}");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}{$path}");
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
@@ -40,7 +40,7 @@ class RepositoryWorkspaceTest extends TestCase
     {
         $repository = Repository::factory()->ready()->create();
 
-        $response = $this->get("/repositories/{$repository->id}");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}");
 
         $response->assertInertia(fn (Assert $page) => $page
             ->where('workspace', [
@@ -49,7 +49,7 @@ class RepositoryWorkspaceTest extends TestCase
                         'key' => 'docs',
                         'title' => 'Documentation',
                         'count' => null,
-                        'chapters' => [['label' => 'Overview', 'href' => "/repositories/{$repository->id}", 'count' => null]],
+                        'chapters' => [['label' => 'Overview', 'href' => "/repositories/{$repository->getRouteKey()}", 'count' => null]],
                         'folders' => [],
                     ],
                 ],
@@ -60,7 +60,7 @@ class RepositoryWorkspaceTest extends TestCase
                     'activity' => null,
                     'hotspots' => null,
                     // A ready repository always has the „Consultanță” card: it leads to „Rulează analiza”.
-                    'consulting' => ['href' => "/repositories/{$repository->id}/consulting", 'status' => null, 'status_label' => null, 'counts' => null],
+                    'consulting' => ['href' => "/repositories/{$repository->getRouteKey()}/consulting", 'status' => null, 'status_label' => null, 'counts' => null],
                 ],
                 'assistant' => ['is_indexed' => false, 'starters' => []],
             ])
@@ -79,7 +79,7 @@ class RepositoryWorkspaceTest extends TestCase
         $migrations = $this->module($repository, 'database/migrations', 4);
         $this->module(Repository::factory()->create(), 'zzz/other', 99);
 
-        $response = $this->get("/repositories/{$repository->id}");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}");
 
         $response->assertInertia(fn (Assert $page) => $page
             ->where('workspace.chapters.1.key', 'modules')
@@ -115,7 +115,7 @@ class RepositoryWorkspaceTest extends TestCase
         $this->dependency($repository, $http, $models, 2);
         $this->dependency($repository, $actions, $models, 2);
 
-        $response = $this->get("/repositories/{$repository->id}");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}");
 
         $response->assertInertia(fn (Assert $page) => $page
             ->where('workspace.assistant.starters', [
@@ -131,7 +131,7 @@ class RepositoryWorkspaceTest extends TestCase
         $repository = Repository::factory()->ready()->analyzed()->create();
         $this->module($repository, 'app/Http', 9, lines: 400);
 
-        $this->withUnencryptedCookie('locale', 'ro')->get("/repositories/{$repository->id}")
+        $this->withUnencryptedCookie('locale', 'ro')->get("/repositories/{$repository->getRouteKey()}")
             ->assertInertia(fn (Assert $page) => $page->where('workspace.assistant.starters', ['Ce conține modulul app/Http?']));
     }
 
@@ -160,7 +160,7 @@ class RepositoryWorkspaceTest extends TestCase
             'symbol_name' => null,
             'content' => '<?php',
         ]);
-        $base = "/repositories/{$repository->id}";
+        $base = "/repositories/{$repository->getRouteKey()}";
 
         $response = $this->get($base);
 
@@ -208,7 +208,7 @@ class RepositoryWorkspaceTest extends TestCase
     {
         $repository = Repository::factory()->create();
 
-        $response = $this->get("/repositories/{$repository->id}");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}");
 
         $response->assertInertia(fn (Assert $page) => $page
             ->has('workspace')
@@ -230,8 +230,8 @@ class RepositoryWorkspaceTest extends TestCase
             $this->document($bigRepository, $module, 'module-'.$number);
         }
 
-        $smallQueries = $this->countQueries(fn () => $this->get("/repositories/{$smallRepository->id}")->assertOk());
-        $bigQueries = $this->countQueries(fn () => $this->get("/repositories/{$bigRepository->id}")->assertOk());
+        $smallQueries = $this->countQueries(fn () => $this->get("/repositories/{$smallRepository->getRouteKey()}")->assertOk());
+        $bigQueries = $this->countQueries(fn () => $this->get("/repositories/{$bigRepository->getRouteKey()}")->assertOk());
 
         $this->assertSame($smallQueries, $bigQueries);
     }
@@ -256,7 +256,7 @@ class RepositoryWorkspaceTest extends TestCase
             'path' => $module->path,
             'label' => $label,
             'file_count' => $module->file_count,
-            'href' => "/repositories/{$repository->id}#modul-{$module->id}",
+            'href' => "/repositories/{$repository->getRouteKey()}#modul-{$module->id}",
         ];
     }
 

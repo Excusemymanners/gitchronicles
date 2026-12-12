@@ -179,7 +179,8 @@ final class DocumentVisuals
      */
     private function drawn(Repository $repository, Document $document, bool $isOverview, bool $isReadme): array
     {
-        $key = implode(':', ['docs-visuals', $repository->id, $document->id, $repository->last_sha, $document->updated_at?->timestamp, $repository->updated_at?->timestamp]);
+        // "v2": the links became "/repositories/owner/name"; parts cached with the numeric links are not reused.
+        $key = implode(':', ['docs-visuals', 'v2', $repository->id, $document->id, $repository->last_sha, $document->updated_at?->timestamp, $repository->updated_at?->timestamp]);
 
         return Cache::remember($key, now()->addDay(), fn (): array => [
             'facts' => $isOverview ? $this->facts($repository) : null,

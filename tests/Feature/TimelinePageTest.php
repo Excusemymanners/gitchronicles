@@ -34,7 +34,7 @@ class TimelinePageTest extends TestCase
         $run->finish(ProcessingRunStatus::Succeeded);
         ProcessingRun::factory()->for($repository)->create(['to_sha' => null, 'status' => ProcessingRunStatus::Failed]);
 
-        $response = $this->get("/repositories/{$repository->id}/timeline");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/timeline");
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
@@ -149,8 +149,8 @@ class TimelinePageTest extends TestCase
             Commit::factory()->for($repository)->create(['subject' => "Commit {$day}", 'authored_at' => sprintf('2026-01-%02d 10:00:00', $day % 31 + 1)]);
         }
 
-        $firstPage = $this->get("/repositories/{$repository->id}/timeline");
-        $secondPage = $this->get("/repositories/{$repository->id}/timeline?page=2");
+        $firstPage = $this->get("/repositories/{$repository->getRouteKey()}/timeline");
+        $secondPage = $this->get("/repositories/{$repository->getRouteKey()}/timeline?page=2");
 
         $firstPage->assertInertia(fn (Assert $page) => $page->has('commits.data', 30));
         $this->assertSame(2, $firstPage->viewData('page')['scrollProps']['commits']['nextPage']);
@@ -167,7 +167,7 @@ class TimelinePageTest extends TestCase
         Commit::factory()->for($repository)->create(['subject' => 'Actualizează README', 'author_name' => 'Ion Căutaru']);
         Commit::factory()->for($repository)->create(['subject' => 'Adaugă teste', 'author_name' => 'Maria']);
 
-        $response = $this->get("/repositories/{$repository->id}/timeline?q=".urlencode('căuta'));
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/timeline?q=".urlencode('căuta'));
 
         $response->assertInertia(fn (Assert $page) => $page->where('filters.q', 'căuta'));
         $found = array_column($response->inertiaProps('commits.data'), 'subject');
@@ -178,7 +178,7 @@ class TimelinePageTest extends TestCase
     {
         $repository = Repository::factory()->ready()->create();
 
-        $response = $this->get("/repositories/{$repository->id}/timeline?q=".str_repeat('a', 101));
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/timeline?q=".str_repeat('a', 101));
 
         $response->assertSessionHasErrors('q');
     }
@@ -187,7 +187,7 @@ class TimelinePageTest extends TestCase
     {
         $repository = Repository::factory()->create();
 
-        $response = $this->get("/repositories/{$repository->id}/timeline");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/timeline");
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
@@ -209,7 +209,7 @@ class TimelinePageTest extends TestCase
                 ->create(['path' => $path]);
         }
 
-        $response = $this->get("/repositories/{$repository->id}");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}");
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('repositories/show')

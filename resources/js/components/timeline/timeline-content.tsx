@@ -67,7 +67,7 @@ export default function TimelineContent({ repository, summary, commits, runs, ho
                         {t('timeline.commits')}
                     </h2>
                     {/* The search asks the server; the static copy lists every exported commit instead. */}
-                    {!isStaticSite() && <SearchBox repositoryId={repository.id} initialQuery={filters.q} />}
+                    {!isStaticSite() && <SearchBox repositoryPath={repository.path} initialQuery={filters.q} />}
                     <CommitTimeline repository={repository} commits={commits.data} runs={runs} query={filters.q} />
                 </section>
 
@@ -150,7 +150,7 @@ function KeyNumbers({ summary, runCount }: { summary: HistorySummary; runCount: 
  * Câmpul de căutare: după o scurtă pauză în tastare cere serverului doar lista de commit-uri
  * (și filtrul), de la prima pagină (`reset`), fără să adauge o intrare nouă în istoricul browserului.
  */
-function SearchBox({ repositoryId, initialQuery }: { repositoryId: number; initialQuery: string }) {
+function SearchBox({ repositoryPath, initialQuery }: { repositoryPath: string; initialQuery: string }) {
     const { t } = useI18n();
     const inputId = useId();
     const [query, setQuery] = useState(initialQuery);
@@ -161,7 +161,7 @@ function SearchBox({ repositoryId, initialQuery }: { repositoryId: number; initi
         }
 
         const timer = window.setTimeout(() => {
-            router.get(`/repositories/${repositoryId}/timeline`, query.trim() === '' ? {} : { q: query.trim() }, {
+            router.get(`${repositoryPath}/timeline`, query.trim() === '' ? {} : { q: query.trim() }, {
                 only: ['commits', 'filters'],
                 reset: ['commits'],
                 preserveState: true,
@@ -171,7 +171,7 @@ function SearchBox({ repositoryId, initialQuery }: { repositoryId: number; initi
         }, SEARCH_DELAY_MS);
 
         return () => window.clearTimeout(timer);
-    }, [query, initialQuery, repositoryId]);
+    }, [query, initialQuery, repositoryPath]);
 
     return (
         <div className="mt-3 mb-5">

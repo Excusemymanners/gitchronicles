@@ -59,7 +59,7 @@ export default function RepositoryLayout({ children }: Props) {
 
                     {/* On a wide screen "Try again" is in the top bar; a guest is invited to log in. */}
                     {can_retry ? (
-                        <Form action={`/repositories/${repository.id}/retry`} method="post" className="shrink-0 lg:hidden">
+                        <Form action={`${repository.path}/retry`} method="post" className="shrink-0 lg:hidden">
                             {({ processing }) => (
                                 <button
                                     type="submit"

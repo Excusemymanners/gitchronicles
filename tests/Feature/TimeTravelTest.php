@@ -89,9 +89,9 @@ class TimeTravelTest extends TestCase
         // A newer commit, so C is an old stop too.
         $this->processedAt(str_repeat('e', 40), ['app/Http']);
 
-        $this->get("/repositories/{$this->repository->id}/docs/app-http?sha=".self::C)
+        $this->get("/repositories/{$this->repository->getRouteKey()}/docs/app-http?sha=".self::C)
             ->assertInertia(fn (Assert $inertia) => $inertia->where('time_travel.version.markdown', '# De la rularea eșuată'));
-        $this->get("/repositories/{$this->repository->id}/docs/app-http?sha=".self::B)
+        $this->get("/repositories/{$this->repository->getRouteKey()}/docs/app-http?sha=".self::B)
             ->assertInertia(fn (Assert $inertia) => $inertia->where('time_travel.version.markdown', '# La A'));
     }
 
@@ -102,7 +102,7 @@ class TimeTravelTest extends TestCase
         $page->versions()->create(['processing_run_id' => $this->runs[self::C]->id, 'sha' => self::C, 'markdown' => '# Acum']);
 
         // The page did not change at B, so at B it is still the version written from A.
-        $this->get("/repositories/{$this->repository->id}/docs/app-http?sha=".self::B)
+        $this->get("/repositories/{$this->repository->getRouteKey()}/docs/app-http?sha=".self::B)
             ->assertOk()
             ->assertInertia(fn (Assert $inertia) => $inertia
                 ->where('document.markdown', '# Acum')
@@ -118,7 +118,7 @@ class TimeTravelTest extends TestCase
         Document::factory()->for($this->repository)->overview()->create();
 
         foreach (['', '?sha='.self::C] as $query) {
-            $this->get("/repositories/{$this->repository->id}/docs{$query}")
+            $this->get("/repositories/{$this->repository->getRouteKey()}/docs{$query}")
                 ->assertOk()
                 ->assertInertia(fn (Assert $inertia) => $inertia
                     ->where('time_travel.selected', null)
@@ -132,7 +132,7 @@ class TimeTravelTest extends TestCase
         $page = Document::factory()->for($this->repository)->create(['slug' => 'app-jobs', 'title' => 'app/Jobs', 'source_sha' => self::C]);
         $page->versions()->create(['processing_run_id' => $this->runs[self::C]->id, 'sha' => self::C, 'markdown' => $page->markdown]);
 
-        $this->get("/repositories/{$this->repository->id}/docs/app-jobs?sha=".self::A)
+        $this->get("/repositories/{$this->repository->getRouteKey()}/docs/app-jobs?sha=".self::A)
             ->assertOk()
             ->assertInertia(fn (Assert $inertia) => $inertia
                 ->where('time_travel.selected', self::A)
@@ -143,9 +143,9 @@ class TimeTravelTest extends TestCase
     {
         Document::factory()->for($this->repository)->overview()->create();
 
-        $this->get("/repositories/{$this->repository->id}/docs?sha=".str_repeat('d', 40))->assertNotFound();
-        $this->get("/repositories/{$this->repository->id}/docs?sha=nu-e-un-sha")->assertNotFound();
-        $this->get("/repositories/{$this->repository->id}/diagrams?sha=".str_repeat('e', 40))->assertNotFound();
+        $this->get("/repositories/{$this->repository->getRouteKey()}/docs?sha=".str_repeat('d', 40))->assertNotFound();
+        $this->get("/repositories/{$this->repository->getRouteKey()}/docs?sha=nu-e-un-sha")->assertNotFound();
+        $this->get("/repositories/{$this->repository->getRouteKey()}/diagrams?sha=".str_repeat('e', 40))->assertNotFound();
     }
 
     public function test_the_diagrams_are_shown_as_they_were_and_compared_with_the_current_ones(): void
@@ -160,7 +160,7 @@ class TimeTravelTest extends TestCase
         DiagramVersion::factory()->for($this->repository)->create(['processing_run_id' => $this->runs[self::B]->id, 'sha' => self::B, 'type' => DiagramType::Flow, 'key' => 'fluxul-vechi', 'mermaid' => null, 'meta' => null]);
         DiagramVersion::factory()->for($this->repository)->create(['processing_run_id' => $this->runs[self::C]->id, 'sha' => self::C, 'mermaid' => "flowchart TB\n  acum --> b"]);
 
-        $this->get("/repositories/{$this->repository->id}/diagrams?sha=".self::A)
+        $this->get("/repositories/{$this->repository->getRouteKey()}/diagrams?sha=".self::A)
             ->assertOk()
             ->assertInertia(fn (Assert $inertia) => $inertia
                 ->where('diagrams.layers.mermaid', "flowchart TB\n  la_a --> b")
@@ -176,12 +176,12 @@ class TimeTravelTest extends TestCase
                 ->where('time_travel.changes.modules_added_count', 1));
 
         // At B the flow was already gone.
-        $this->get("/repositories/{$this->repository->id}/diagrams?sha=".self::B)
+        $this->get("/repositories/{$this->repository->getRouteKey()}/diagrams?sha=".self::B)
             ->assertInertia(fn (Assert $inertia) => $inertia
                 ->where('diagrams.flows', [])
                 ->where('diagrams.layers.mermaid', "flowchart TB\n  la_a --> b"));
 
-        $this->get("/repositories/{$this->repository->id}/diagrams")
+        $this->get("/repositories/{$this->repository->getRouteKey()}/diagrams")
             ->assertInertia(fn (Assert $inertia) => $inertia
                 ->where('diagrams.layers.mermaid', "flowchart TB\n  acum --> b")
                 ->where('time_travel.selected', null)
@@ -192,7 +192,7 @@ class TimeTravelTest extends TestCase
     {
         $this->runs[self::A]->update(['module_paths' => null]);
 
-        $this->get("/repositories/{$this->repository->id}/diagrams?sha=".self::A)
+        $this->get("/repositories/{$this->repository->getRouteKey()}/diagrams?sha=".self::A)
             ->assertInertia(fn (Assert $inertia) => $inertia
                 ->where('time_travel.changes.modules_added', null)
                 ->where('time_travel.changes.modules_removed', null)

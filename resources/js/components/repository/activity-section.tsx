@@ -22,7 +22,7 @@ export default function ActivitySection({ activity }: Props) {
 
     return (
         <UnboxedSection>
-            <ActivityCard activity={activity} timelineHref={`/repositories/${repository.id}/timeline`} />
+            <ActivityCard activity={activity} timelineHref={`${repository.path}/timeline`} />
         </UnboxedSection>
     );
 }

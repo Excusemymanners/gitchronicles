@@ -23,7 +23,12 @@ use App\Http\Controllers\Repository\TimelineController;
 use App\Http\Controllers\RepositoryController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\Webhooks\GitHubWebhookController;
+use App\Models\Repository;
 use Illuminate\Support\Facades\Route;
+
+// A repository is addressed by its GitHub "owner/name" (/repositories/heygen-com/hyperframes/timeline): the parameter
+// spans two segments. The old numeric addresses redirect (RedirectNumericRepositoryUrls, bootstrap/app.php).
+Route::pattern('repository', Repository::ROUTE_PATTERN);
 
 Route::get('/', [RepositoryController::class, 'index'])->name('home');
 

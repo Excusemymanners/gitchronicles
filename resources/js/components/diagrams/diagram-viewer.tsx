@@ -17,7 +17,7 @@ type Props = {
     title: string;
     /** Node id -> module, for the nodes that open a documentation page. */
     modules: DiagramModules;
-    /** Where the module pages live, e.g. "/repositories/1/docs"; null = nodes are not links. */
+    /** Where the module pages live, e.g. "/repositories/owner/name/docs"; null = nodes are not links. */
     docsBase: string | null;
     /** Set in the page; the full-screen dialog passes `onClose` instead. */
     onFullScreen?: () => void;

@@ -68,19 +68,20 @@ class StaticExportTest extends TestCase
         $this->artisan('static:export', ['repository' => 'octocat/spoon-knife'])->assertSuccessful();
 
         $id = $this->repository->id;
+        $base = '/repositories/octocat/spoon-knife';
         $expected = [
             '/' => 'home',
             '/request' => 'requests/track',
-            "/repositories/{$id}" => 'repositories/show',
-            "/repositories/{$id}/docs" => 'repositories/docs',
-            "/repositories/{$id}/docs/overview" => 'repositories/docs',
-            "/repositories/{$id}/docs/readme" => 'repositories/docs',
-            "/repositories/{$id}/docs/app-http" => 'repositories/docs',
-            "/repositories/{$id}/diagrams" => 'repositories/diagrams',
-            "/repositories/{$id}/timeline" => 'repositories/timeline',
-            "/repositories/{$id}/media" => 'repositories/media',
-            "/repositories/{$id}/consulting" => 'repositories/consulting',
-            "/repositories/{$id}/assistant" => 'repositories/assistant',
+            "{$base}" => 'repositories/show',
+            "{$base}/docs" => 'repositories/docs',
+            "{$base}/docs/overview" => 'repositories/docs',
+            "{$base}/docs/readme" => 'repositories/docs',
+            "{$base}/docs/app-http" => 'repositories/docs',
+            "{$base}/diagrams" => 'repositories/diagrams',
+            "{$base}/timeline" => 'repositories/timeline',
+            "{$base}/media" => 'repositories/media',
+            "{$base}/consulting" => 'repositories/consulting',
+            "{$base}/assistant" => 'repositories/assistant',
         ];
 
         foreach ($expected as $path => $component) {
@@ -98,21 +99,21 @@ class StaticExportTest extends TestCase
 
         $this->assertSame('octocat/spoon-knife', $this->pageAt('/')['props']['repositories'][0]['full_name'] ?? null);
         $this->assertFileExists($this->site('404.html'));
-        $this->assertStringContainsString('window.__GITCHRONICLE_STATIC__', (string) file_get_contents($this->site("repositories/{$id}/index.html")));
+        $this->assertStringContainsString('window.__GITCHRONICLE_STATIC__', (string) file_get_contents($this->site("{$base}/index.html")));
     }
 
     public function test_file_urls_are_real_files_of_the_site_and_nothing_points_to_the_laravel_app(): void
     {
         $this->artisan('static:export', ['repository' => (string) $this->repository->id])->assertSuccessful();
 
-        $id = $this->repository->id;
-        $media = $this->pageAt("/repositories/{$id}/media")['props']['media'];
+        $base = '/repositories/octocat/spoon-knife';
+        $media = $this->pageAt("{$base}/media")['props']['media'];
 
-        $this->assertSame("/repositories/{$id}/files/spoon-knife-en-video.mp4", $media['videos'][0]['src']);
+        $this->assertSame("{$base}/files/spoon-knife-en-video.mp4", $media['videos'][0]['src']);
         $this->assertSame($media['videos'][0]['src'], $media['videos'][0]['download']);
-        $this->assertSame('the video', file_get_contents($this->site("repositories/{$id}/files/spoon-knife-en-video.mp4")));
-        $this->assertSame('the pdf', file_get_contents($this->site("repositories/{$id}/files/spoon-knife-slides.pdf")));
-        $this->assertFileExists($this->site("repositories/{$id}/files/README.md"));
+        $this->assertSame('the video', file_get_contents($this->site("{$base}/files/spoon-knife-en-video.mp4")));
+        $this->assertSame('the pdf', file_get_contents($this->site("{$base}/files/spoon-knife-slides.pdf")));
+        $this->assertFileExists($this->site("{$base}/files/README.md"));
 
         foreach (File::allFiles($this->site()) as $file) {
             if ($file->getExtension() !== 'html') {
@@ -123,7 +124,9 @@ class StaticExportTest extends TestCase
             $where = $file->getRelativePathname();
 
             // A file served by a route with a query string cannot exist on a static host.
-            $this->assertDoesNotMatchRegularExpression('#/repositories/\d+/(media/(video|poster|captions|download)|docs/pictures|docs/readme\.(md|zip)|consulting/report\.md)#', $html, $where);
+            $this->assertDoesNotMatchRegularExpression('#/repositories/'.Repository::ROUTE_PATTERN.'/(media/(video|poster|captions|download)|docs/pictures|docs/readme\.(md|zip)|consulting/report\.md)#', $html, $where);
+            // The pages link to the "owner/name" addresses only, never to the old numeric ones.
+            $this->assertDoesNotMatchRegularExpression('#/repositories/\d+(?![\w.-])#', $html, $where);
             $this->assertStringNotContainsString('/api/sync', $html, $where);
             $this->assertStringNotContainsString(rtrim((string) config('app.url'), '/'), $html, $where);
 
@@ -155,11 +158,11 @@ class StaticExportTest extends TestCase
     {
         $this->artisan('static:export', ['repository' => (string) $this->repository->id])->assertSuccessful();
 
-        $html = (string) file_get_contents($this->site("repositories/{$this->repository->id}/index.html"));
+        $html = (string) file_get_contents($this->site("repositories/{$this->repository->getRouteKey()}/index.html"));
         preg_match('#<script type="application/json" id="gitchronicle-static-locales">(.*?)</script>#s', $html, $match);
         $locales = json_decode($match[1], true);
 
-        $this->assertSame('en', $this->pageAt("/repositories/{$this->repository->id}")['props']['locale']);
+        $this->assertSame('en', $this->pageAt("/repositories/{$this->repository->getRouteKey()}")['props']['locale']);
         $this->assertSame('ro', $locales['ro']['locale']);
         $this->assertArrayNotHasKey('repositories', $locales['ro']);
     }
@@ -168,7 +171,7 @@ class StaticExportTest extends TestCase
     {
         $this->artisan('static:export', ['repository' => (string) $this->repository->id])->assertSuccessful();
 
-        $page = $this->pageAt("/repositories/{$this->repository->id}/assistant");
+        $page = $this->pageAt("/repositories/{$this->repository->getRouteKey()}/assistant");
         $starters = $page['props']['workspace']['assistant']['starters'];
 
         $this->assertNotEmpty($starters);
@@ -204,8 +207,8 @@ class StaticExportTest extends TestCase
         $this->repository->delete();
         $result = $exporter->export();
 
-        $this->assertSame([$this->repository->id], $result['removed']);
-        $this->assertDirectoryDoesNotExist($this->site("repositories/{$this->repository->id}"));
+        $this->assertSame(['/repositories/octocat'], $result['removed']);
+        $this->assertDirectoryDoesNotExist($this->site('repositories/octocat'));
         $this->assertSame([], $this->pageAt('/')['props']['repositories']);
     }
 
@@ -227,7 +230,7 @@ class StaticExportTest extends TestCase
 
         app(SiteExporter::class)->export([$this->repository->id]);
 
-        $this->assertSame('smaller', file_get_contents($this->site("repositories/{$this->repository->id}/files/spoon-knife-en-video.mp4")));
+        $this->assertSame('smaller', file_get_contents($this->site("repositories/{$this->repository->getRouteKey()}/files/spoon-knife-en-video.mp4")));
     }
 
     public function test_the_build_output_has_the_routing_and_the_functions(): void
@@ -242,7 +245,33 @@ class StaticExportTest extends TestCase
         $this->assertContains(['handle' => 'filesystem'], $config['routes']);
         $this->assertSame('api/request.js', $function['handler']);
         $this->assertFileExists($this->root.'/.vercel/output/functions/api/status.func/lib/requests.js');
-        $this->assertSame(['octocat/spoon-knife' => "/repositories/{$this->repository->id}"], $published);
+        $this->assertSame(['octocat/spoon-knife' => "/repositories/{$this->repository->getRouteKey()}"], $published);
+    }
+
+    public function test_the_old_numeric_addresses_redirect_to_the_owner_name_pages(): void
+    {
+        app(SiteExporter::class)->export([$this->repository->id]);
+
+        $config = json_decode((string) file_get_contents($this->root.'/.vercel/output/config.json'), true);
+        $redirect = ['src' => '^/repositories/'.$this->repository->id.'(/.*)?$', 'status' => 301, 'headers' => ['Location' => '/repositories/octocat/spoon-knife$1']];
+
+        $this->assertContains($redirect, $config['routes']);
+        // Before the filesystem, so the old address never reaches the 404 page.
+        $this->assertLessThan(array_search(['handle' => 'filesystem'], $config['routes'], true), array_search($redirect, $config['routes'], true));
+        $this->assertSame(1, preg_match('#'.$redirect['src'].'#', '/repositories/'.$this->repository->id.'/docs/app-http', $match));
+        $this->assertSame('/repositories/octocat/spoon-knife/docs/app-http', str_replace('$1', $match[1], $redirect['headers']['Location']));
+    }
+
+    public function test_the_folders_of_the_old_numeric_addresses_are_removed(): void
+    {
+        File::ensureDirectoryExists($this->site("repositories/{$this->repository->id}/docs"));
+        File::put($this->site("repositories/{$this->repository->id}/index.html"), 'old');
+
+        $result = app(SiteExporter::class)->export([$this->repository->id]);
+
+        $this->assertContains("/repositories/{$this->repository->id}", $result['removed']);
+        $this->assertDirectoryDoesNotExist($this->site("repositories/{$this->repository->id}"));
+        $this->assertFileExists($this->site('repositories/octocat/spoon-knife/index.html'));
     }
 
     public function test_the_export_ends_export_mode_so_the_live_urls_come_back(): void
@@ -250,7 +279,7 @@ class StaticExportTest extends TestCase
         app(SiteExporter::class)->export([$this->repository->id]);
 
         $this->assertFalse(StaticExport::isActive());
-        $this->get("/repositories/{$this->repository->id}/media")->assertInertia(
+        $this->get("/repositories/{$this->repository->getRouteKey()}/media")->assertInertia(
             fn ($page) => $page->where('media.videos.0.src', fn (string $src) => str_contains($src, '/media/video?lang=en')),
         );
     }
@@ -285,7 +314,7 @@ class StaticExportTest extends TestCase
         $links = [];
 
         array_walk_recursive($data, function (mixed $value) use (&$links): void {
-            if (is_string($value) && preg_match('#^/repositories/\d+[^\s?\#]*#', $value, $match) === 1) {
+            if (is_string($value) && preg_match('#^/repositories/[^\s?\#]+#', $value, $match) === 1) {
                 $links[] = $match[0];
             }
         });
@@ -305,7 +334,7 @@ class StaticExportTest extends TestCase
      */
     private function staticConfig(): array
     {
-        $html = (string) file_get_contents($this->site("repositories/{$this->repository->id}/index.html"));
+        $html = (string) file_get_contents($this->site("repositories/{$this->repository->getRouteKey()}/index.html"));
         preg_match('#window\.__GITCHRONICLE_STATIC__ = (\{.*?\});#', $html, $match);
 
         return json_decode($match[1], true);

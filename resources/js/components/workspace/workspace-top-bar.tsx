@@ -62,7 +62,7 @@ export default function WorkspaceTopBar({ repository, canDelete, canRetry, canCh
                 {hasUpdateLine && <LastUpdateLine repository={repository} lastUpdate={lastUpdate} canCheckUpdates={canCheckUpdates} className="pr-2 max-lg:hidden" />}
 
                 {canRetry && (
-                    <Form action={`/repositories/${repository.id}/retry`} method="post" className="max-lg:hidden">
+                    <Form action={`${repository.path}/retry`} method="post" className="max-lg:hidden">
                         {({ processing }) => (
                             <button
                                 type="submit"

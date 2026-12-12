@@ -121,7 +121,7 @@ class PresentationMediaResource extends JsonResource
             return null;
         }
 
-        $url = route($routeName, ['repository' => $this->id, 'lang' => $asset->language->value, 'v' => $asset->generated_at?->timestamp], absolute: false);
+        $url = route($routeName, ['repository' => $this->resource, 'lang' => $asset->language->value, 'v' => $asset->generated_at?->timestamp], absolute: false);
 
         return StaticExport::fileUrl($url, $this->staticName($asset, $format));
     }
@@ -136,7 +136,7 @@ class PresentationMediaResource extends JsonResource
         }
 
         $url = route('repositories.media.download', [
-            'repository' => $this->id,
+            'repository' => $this->resource,
             'format' => $format,
             ...($asset->kind === MediaKind::Video ? ['lang' => $asset->language->value] : []),
         ], absolute: false);

@@ -37,7 +37,7 @@ class RepositoryTabsTest extends TestCase
     {
         $repository = Repository::factory()->ready()->create();
 
-        $response = $this->get("/repositories/{$repository->id}{$path}");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}{$path}");
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
@@ -55,7 +55,7 @@ class RepositoryTabsTest extends TestCase
         $user = User::factory()->create();
         $repository = Repository::factory()->for($user)->failed()->create();
 
-        $response = $this->actingAs($user)->get("/repositories/{$repository->id}{$path}");
+        $response = $this->actingAs($user)->get("/repositories/{$repository->getRouteKey()}{$path}");
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
@@ -77,7 +77,7 @@ class RepositoryTabsTest extends TestCase
     {
         $repository = Repository::factory()->ready()->create();
 
-        $response = $this->get("/repositories/{$repository->id}");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}");
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('repositories/show')

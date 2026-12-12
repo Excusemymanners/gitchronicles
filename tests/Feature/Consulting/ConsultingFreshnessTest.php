@@ -38,7 +38,7 @@ class ConsultingFreshnessTest extends TestCase
         $tools['osv-scanner']['details']['queried_at'] = '2026-11-03T12:00:00+00:00';
         $report->update(['tools' => $tools]);
 
-        $this->get("/repositories/{$repository->id}/consulting")->assertInertia(fn (Assert $page) => $page
+        $this->get("/repositories/{$repository->getRouteKey()}/consulting")->assertInertia(fn (Assert $page) => $page
             ->where('consulting.age_days', 9)
             ->where('consulting.stale_after_days', 7)
             ->where('consulting.freshness', [
@@ -69,7 +69,7 @@ class ConsultingFreshnessTest extends TestCase
         $tools['runtime']['details']['fetched_at'] = null;
         $report->update(['tools' => $tools]);
 
-        $this->get("/repositories/{$repository->id}/consulting")->assertInertia(fn (Assert $page) => $page
+        $this->get("/repositories/{$repository->getRouteKey()}/consulting")->assertInertia(fn (Assert $page) => $page
             ->where('consulting.freshness.rules', null)
             ->where('consulting.freshness.has_runtime', false)
             ->where('consulting.result.runtime.error', 'source_unavailable')
@@ -82,7 +82,7 @@ class ConsultingFreshnessTest extends TestCase
         $repository = Repository::factory()->ready()->create();
         ConsultingReport::factory()->for($repository)->ready()->withRuntimeVersions()->create(['source_sha' => $repository->last_sha]);
 
-        $markdown = $this->get("/repositories/{$repository->id}/consulting/report.md")->assertOk()->getContent();
+        $markdown = $this->get("/repositories/{$repository->getRouteKey()}/consulting/report.md")->assertOk()->getContent();
 
         $this->assertStringContainsString('## Runtime and framework versions', $markdown);
         $this->assertStringContainsString('| PHP `7.4` (lowest allowed by `^7.4`) | `composer.json`:9 | end of life | 2022-11-28 | `7.4.33` | `Move to 8.5` |', $markdown);

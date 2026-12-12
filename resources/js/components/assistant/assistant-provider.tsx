@@ -6,7 +6,7 @@ import type { Assistant } from '@/hooks/use-assistant';
 const AssistantContext = createContext<Assistant | null>(null);
 
 type Props = {
-    repositoryId: number;
+    repositoryPath: string;
     children: ReactNode;
 };
 
@@ -15,8 +15,8 @@ type Props = {
  * (AssistantDock) și pagina „Asistent” o citesc pe aceeași, deci conversația rămâne când deschizi alt
  * capitol. WorkspaceLayout îl pune sub cheia repository-ului, așa că alt repository începe de la zero.
  */
-export default function AssistantProvider({ repositoryId, children }: Props) {
-    const assistant = useAssistant(repositoryId);
+export default function AssistantProvider({ repositoryPath, children }: Props) {
+    const assistant = useAssistant(repositoryPath);
 
     return <AssistantContext value={assistant}>{children}</AssistantContext>;
 }

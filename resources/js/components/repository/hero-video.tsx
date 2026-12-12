@@ -51,7 +51,7 @@ export default function HeroVideo({ repository, media }: Props) {
             <VideoPlayer video={video} repository={repository} />
 
             <figcaption className="flex flex-wrap items-center justify-between gap-2 text-[0.8125rem] text-ink-muted">
-                <Link href={`/repositories/${repository.id}/media`} className={`tap-area rounded-sm hover:text-ink hover:underline ${focusRing}`}>
+                <Link href={`${repository.path}/media`} className={`tap-area rounded-sm hover:text-ink hover:underline ${focusRing}`}>
                     {t('overview.showcase.videoScenes')}
                 </Link>
 
@@ -93,7 +93,7 @@ function VideoPlayer({ video, repository }: { video: PresentationVideo; reposito
         <VideoSlot className={`${frameClasses} border border-line-subtle bg-surface-2`}>
             <button
                 type="button"
-                onClick={() => player.start(video, { repositoryName, mediaHref: `/repositories/${repository.id}/media` })}
+                onClick={() => player.start(video, { repositoryName, mediaHref: `${repository.path}/media` })}
                 className={`group absolute inset-0 block cursor-pointer text-left ${focusRing}`}
             >
                 {hasPoster && video.poster && <img src={video.poster} alt="" onError={() => setHasPoster(false)} className="absolute inset-0 size-full object-cover" />}
@@ -149,7 +149,7 @@ function VideoState({ repository, media }: Props) {
             {text !== '' && <p className="text-[0.8125rem] leading-relaxed text-ink-muted">{text}</p>}
 
             {canStart && (
-                <Form action={`/repositories/${repository.id}/media/generate`} method="post" options={{ preserveScroll: true }}>
+                <Form action={`${repository.path}/media/generate`} method="post" options={{ preserveScroll: true }}>
                     {({ processing }) => (
                         <button
                             type="submit"

@@ -20,7 +20,8 @@ type Props = {
         is_open: boolean;
         created_at: string;
         closed_at: string | null;
-        repository_id: number | null;
+        /** The address of the repository's page, once it exists. */
+        repository_path: string | null;
     };
 };
 
@@ -107,9 +108,9 @@ export default function RequestStatus({ request }: Props) {
                 </dl>
 
                 <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm font-medium">
-                    {request.repository_id !== null && (
+                    {request.repository_path !== null && (
                         <Link
-                            href={`/repositories/${request.repository_id}`}
+                            href={request.repository_path}
                             className={`rounded-md text-accent hover:underline ${focusRing}`}
                         >
                             {t("requests.status.open")}

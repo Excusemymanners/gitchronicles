@@ -30,7 +30,7 @@ class RepositoryShowcaseTest extends TestCase
     {
         $repository = Repository::factory()->create();
 
-        $this->get("/repositories/{$repository->id}")
+        $this->get("/repositories/{$repository->getRouteKey()}")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('repositories/show')
@@ -56,19 +56,19 @@ class RepositoryShowcaseTest extends TestCase
         Diagram::factory()->for($repository)->create();
         Diagram::factory()->for($repository)->flow()->create();
 
-        $this->get("/repositories/{$repository->id}")
+        $this->get("/repositories/{$repository->getRouteKey()}")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('showcase.documentation.page_count', 3)
                 ->where('showcase.documentation.pages', [
-                    ['title' => 'Overview', 'href' => "/repositories/{$repository->id}/docs"],
-                    ['title' => 'Generated README', 'href' => "/repositories/{$repository->id}/docs/readme"],
-                    ['title' => 'app/Http', 'href' => "/repositories/{$repository->id}/docs/app-Http"],
+                    ['title' => 'Overview', 'href' => "/repositories/{$repository->getRouteKey()}/docs"],
+                    ['title' => 'Generated README', 'href' => "/repositories/{$repository->getRouteKey()}/docs/readme"],
+                    ['title' => 'app/Http', 'href' => "/repositories/{$repository->getRouteKey()}/docs/app-Http"],
                 ])
-                ->where('showcase.documentation.href', "/repositories/{$repository->id}/docs")
+                ->where('showcase.documentation.href', "/repositories/{$repository->getRouteKey()}/docs")
                 // The size of the file the download serves: the markdown's bytes, not its characters.
                 ->where('showcase.readme', [
-                    'download' => "/repositories/{$repository->id}/docs/readme.md",
+                    'download' => "/repositories/{$repository->getRouteKey()}/docs/readme.md",
                     'size_bytes' => strlen($readme->markdown),
                 ])
                 ->where('showcase.diagram_count', 2)
@@ -102,7 +102,7 @@ class RepositoryShowcaseTest extends TestCase
         $newest = Commit::factory()->for($repository)->create(['subject' => 'Add the cart', 'authored_at' => now()->subDay()->startOfSecond()]);
         Commit::factory()->for($repository)->create(['authored_at' => now()->subWeek()]);
 
-        $this->get("/repositories/{$repository->id}")
+        $this->get("/repositories/{$repository->getRouteKey()}")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('showcase.last_change', [
@@ -127,15 +127,15 @@ class RepositoryShowcaseTest extends TestCase
         MediaAsset::factory()->for($repository)->readyVideo()->create(['language' => MediaLanguage::En]);
         MediaAsset::factory()->for($repository)->readyVideo()->create(['language' => MediaLanguage::Ro]);
 
-        $this->get("/repositories/{$repository->id}")
+        $this->get("/repositories/{$repository->getRouteKey()}")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->has('media.videos', 2)
                 ->where('media.videos.0.language', 'en')
                 ->where('media.videos.0.duration_ms', 31_200)
                 ->where('media.videos.0.size_bytes', 1_048_576)
-                ->where('media.videos.0.src', fn (string $src): bool => str_starts_with($src, "/repositories/{$repository->id}/media/video?lang=en"))
-                ->where('media.videos.0.poster', fn (string $poster): bool => str_starts_with($poster, "/repositories/{$repository->id}/media/poster?lang=en"))
+                ->where('media.videos.0.src', fn (string $src): bool => str_starts_with($src, "/repositories/{$repository->getRouteKey()}/media/video?lang=en"))
+                ->where('media.videos.0.poster', fn (string $poster): bool => str_starts_with($poster, "/repositories/{$repository->getRouteKey()}/media/poster?lang=en"))
                 ->where('media.videos.1.language', 'ro')
             );
     }
@@ -149,7 +149,7 @@ class RepositoryShowcaseTest extends TestCase
         RepositoryFile::factory()->for($repository)->for($module)->create(['language' => null, 'lines' => 500]);
         RepositoryFile::factory()->for($repository)->for($module)->create(['language' => 'PHP', 'lines' => 100]);
 
-        $this->get("/repositories/{$repository->id}")
+        $this->get("/repositories/{$repository->getRouteKey()}")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('code_structure.language_count', 1)

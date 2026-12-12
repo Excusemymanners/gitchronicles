@@ -19,7 +19,7 @@ export const menuItemClasses =
     'flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent';
 
 /**
- * „Regenerează tot”: cere confirmare, apoi trimite POST /repositories/{id}/regenerate. Serverul pornește o
+ * „Regenerează tot”: cere confirmare, apoi trimite POST /repositories/{owner}/{name}/regenerate. Serverul pornește o
  * procesare completă (toate etapele, toate capitolele), iar pagina urmărește rularea singură, ca după
  * „Verifică actualizări”. Perechea lor: „Verifică actualizări” reface doar ce au schimbat commit-urile noi.
  */
@@ -35,7 +35,7 @@ export default function RegenerateButton({ repository, variant = 'compact', onSt
         }
 
         router.post(
-            `/repositories/${repository.id}/regenerate`,
+            `${repository.path}/regenerate`,
             {},
             {
                 preserveScroll: true,

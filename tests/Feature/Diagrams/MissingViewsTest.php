@@ -48,7 +48,7 @@ class MissingViewsTest extends TestCase
             ]]]],
         ]);
 
-        $this->get("/repositories/{$repository->id}/diagrams")->assertInertia(fn (Assert $page) => $page
+        $this->get("/repositories/{$repository->getRouteKey()}/diagrams")->assertInertia(fn (Assert $page) => $page
             ->has('diagrams.classes', 1)
             ->where('diagrams.classes.0.question', 'Which classes matter most, and how do they work together?')
             ->where('diagrams.classes.0.classes.0.url', "https://github.com/acme/tasks/blob/{$sha}/src/TaskService.cs#L5")
@@ -97,7 +97,7 @@ class MissingViewsTest extends TestCase
     {
         $missing = null;
 
-        $this->get("/repositories/{$repository->id}/diagrams")->assertInertia(function (Assert $page) use (&$missing) {
+        $this->get("/repositories/{$repository->getRouteKey()}/diagrams")->assertInertia(function (Assert $page) use (&$missing) {
             $missing = $page->toArray()['props']['diagrams']['missing'];
 
             return $page;

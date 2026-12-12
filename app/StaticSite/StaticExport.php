@@ -2,6 +2,8 @@
 
 namespace App\StaticSite;
 
+use App\Models\Repository;
+
 /**
  * The static export that is running now (`php artisan static:export`), or none.
  *
@@ -9,9 +11,9 @@ namespace App\StaticSite;
  * come out differently than on the live app, and this class is the one place that knows it:
  *
  * - file URLs: the app serves videos, posters, captions, pictures and downloads from routes with a query string
- *   ("/repositories/1/media/video?lang=en&v=…"), which a static host cannot answer. Every resource that builds such
+ *   ("/repositories/octocat/spoon-knife/media/video?lang=en&v=…"), which a static host cannot answer. Every resource that builds such
  *   a URL passes it through fileUrl(): normally the URL comes back unchanged; during an export it becomes the path
- *   of a real file ("/repositories/1/media/gitchronicles-en-video.mp4") and the export remembers which application
+ *   of a real file ("/repositories/octocat/spoon-knife/files/spoon-knife-en-video.mp4") and the export remembers which application
  *   URL fills that file;
  * - what the pages show: only the repositories published to the static site, and the request form instead of the
  *   actions that need a server (HandleInertiaRequests and the home page ask isActive()).
@@ -62,7 +64,7 @@ final class StaticExport
 
     /**
      * The URL of a file the application serves. Outside an export, $url itself. During an export, the path of the
-     * static copy: every file of a repository goes to /repositories/{id}/files/$fileName, so two URLs that serve the
+     * static copy: every file of a repository goes to /repositories/{owner}/{name}/files/$fileName, so two URLs that serve the
      * same file under the same name (the video and its download) become one file. $fileName must carry the right
      * extension, because a static host chooses the Content-Type by the extension.
      */
@@ -73,7 +75,7 @@ final class StaticExport
         }
 
         $routePath = (string) parse_url($url, PHP_URL_PATH);
-        $folder = preg_match('#^/repositories/\d+#', $routePath, $match) === 1 ? $match[0].'/files' : rtrim(dirname($routePath), '/');
+        $folder = preg_match('#^/repositories/'.Repository::ROUTE_PATTERN.'#', $routePath, $match) === 1 ? $match[0].'/files' : rtrim(dirname($routePath), '/');
         $path = $folder.'/'.$fileName;
 
         self::$current->files[$path] ??= $url;

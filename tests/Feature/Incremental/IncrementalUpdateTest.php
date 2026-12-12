@@ -444,7 +444,7 @@ class IncrementalUpdateTest extends TestCase
         $this->process($repository);
 
         $this->assertNotSame($firstText, Document::firstWhere('slug', 'src-support')->markdown);
-        $this->get("/repositories/{$repository->id}/docs/src-support?sha={$firstRun->to_sha}")
+        $this->get("/repositories/{$repository->getRouteKey()}/docs/src-support?sha={$firstRun->to_sha}")
             ->assertOk()
             ->assertInertia(fn ($inertia) => $inertia
                 ->where('time_travel.selected', $firstRun->to_sha)

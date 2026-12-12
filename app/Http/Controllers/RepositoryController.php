@@ -109,7 +109,7 @@ class RepositoryController extends Controller
             'overview' => function () use ($repository): ?array {
                 $overview = Document::whereBelongsTo($repository)->firstWhere('slug', Document::OVERVIEW);
 
-                return $overview === null ? null : OverviewSummaryResource::make($overview)->resolve();
+                return $overview === null ? null : OverviewSummaryResource::make($overview->setRelation('repository', $repository))->resolve();
             },
 
             // „Activitate”: the commits of the last 12 months and the contributors (Istoric), null until the first import.

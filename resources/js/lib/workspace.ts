@@ -10,7 +10,7 @@ export type ActiveChapter = {
     href: string;
 };
 
-/** Desparte o adresă în cale și ancoră: „/repositories/1/diagrams#straturi” → ['/repositories/1/diagrams', '#straturi']. */
+/** Desparte o adresă în cale și ancoră: „/repositories/owner/name/diagrams#straturi” → ['/repositories/owner/name/diagrams', '#straturi']. */
 export function splitHref(href: string): [path: string, hash: string] {
     const hashStart = href.indexOf('#');
     const withoutHash = hashStart === -1 ? href : href.slice(0, hashStart);

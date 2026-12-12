@@ -25,7 +25,7 @@ const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-
  */
 export default function RepositoryCard({ repository }: Props) {
     const { facts } = repository;
-    const href = `/repositories/${repository.id}`;
+    const href = `${repository.path}`;
     const isReady = repository.status === 'ready' || repository.status === 'updating';
     const { t, plural } = useI18n();
 
@@ -81,7 +81,7 @@ export default function RepositoryCard({ repository }: Props) {
                     {/* mt-auto ține subsolul jos, ca două carduri alăturate să se termine la fel. */}
                     <div className="mt-auto pt-5">
                         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-line pt-4">
-                            <Chapters repositoryId={repository.id} facts={facts} />
+                            <Chapters repositoryPath={repository.path} facts={facts} />
 
                             {repository.last_sha && (
                                 <p className="text-[0.8125rem] text-ink-subtle">
@@ -119,14 +119,14 @@ function Fact({ label }: { label: string }) {
 }
 
 type ChaptersProps = {
-    repositoryId: number;
+    repositoryPath: string;
     facts: RepositoryCardData['facts'];
 };
 
 /** Legături directe către capitolele care există deja pentru repository. */
-function Chapters({ repositoryId, facts }: ChaptersProps) {
+function Chapters({ repositoryPath, facts }: ChaptersProps) {
     const { t, plural } = useI18n();
-    const base = `/repositories/${repositoryId}`;
+    const base = repositoryPath;
     const hasChapters = facts.document_count > 0 || facts.diagram_count > 0 || facts.has_assistant || facts.has_video;
 
     if (!hasChapters) {

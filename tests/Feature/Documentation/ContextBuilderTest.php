@@ -132,7 +132,7 @@ class ContextBuilderTest extends TestCase
         $this->assertSame(['Coșul de cumpărături', 'Plata cu cardul'], $context->readme['features']);
         $this->assertSame('Coșurile se pierd la sfârșitul sesiunii.', $context->readme['problem']);
         $this->assertSame(['cp .env.example .env'], $context->readme['setup_commands']);
-        $this->assertSame("/repositories/{$repository->id}/diagrams", $context->diagramsPage);
+        $this->assertSame("/repositories/{$repository->getRouteKey()}/diagrams", $context->diagramsPage);
         $this->assertSame(['name' => 'MIT', 'source' => 'LICENSE'], $context->license);
         $this->assertSame([
             ['command' => 'composer install', 'purpose' => 'install', 'source' => 'composer.json', 'detail' => null],
@@ -160,9 +160,9 @@ class ContextBuilderTest extends TestCase
         $context = app(ContextBuilder::class)->overview(DocumentationPlan::for($repository));
 
         $this->assertSame([
-            ['path' => '/', 'files' => 2, 'lines' => 13, 'page' => "/repositories/{$repository->id}/docs/radacina", 'reason' => null],
+            ['path' => '/', 'files' => 2, 'lines' => 13, 'page' => "/repositories/{$repository->getRouteKey()}/docs/radacina", 'reason' => null],
             ['path' => 'src/Http', 'files' => 1, 'lines' => 8, 'page' => null, 'reason' => 'over the limit: only the 2 biggest modules have a page'],
-            ['path' => 'src/Models', 'files' => 2, 'lines' => 14, 'page' => "/repositories/{$repository->id}/docs/src-models", 'reason' => null],
+            ['path' => 'src/Models', 'files' => 2, 'lines' => 14, 'page' => "/repositories/{$repository->getRouteKey()}/docs/src-models", 'reason' => null],
             ['path' => 'storage', 'files' => 1, 'lines' => 1, 'page' => null, 'reason' => 'no code in a recognized language'],
         ], $context->modules);
     }

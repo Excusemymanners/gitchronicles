@@ -122,6 +122,8 @@ php artisan public:status          # ce e publicat, ce așteaptă, ce nu e înc�
 
 `static:export` scrie site-ul în `storage/app/static-site/.vercel/output` și la final spune **mărimea site-ului** și **cel mai mare fișier**. `static:deploy` spune cât s-a schimbat de la ultimul deploy: se urcă doar fișierele noi sau schimbate. Dacă s-au schimbat peste 100 MB (de obicei doar prima dată, din cauza video-urilor), publică pe rând: `php artisan public:push utilizator/depozit`.
 
+Paginile unui depozit au adresa de pe GitHub: `/repositories/proprietar/nume` (de exemplu `/repositories/heygen-com/hyperframes/timeline`), ca în aplicație. Adresele vechi, cu număr (`/repositories/3/…`), duc cu redirect 301 la pagina nouă: regulile sunt scrise în `config.json` la fiecare export, iar folderele vechi cu număr se șterg singure. Primul export după schimbare scrie din nou toate depozitele.
+
 Un depozit nou ajunge pe site singur, când rezolvă o cerere; unul procesat de tine direct îl publici cu `php artisan public:push utilizator/depozit`.
 
 ## G. Cum vezi cererile

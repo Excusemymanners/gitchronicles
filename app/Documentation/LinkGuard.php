@@ -2,6 +2,7 @@
 
 namespace App\Documentation;
 
+use App\Models\Repository;
 use Illuminate\Support\Str;
 
 /**
@@ -12,7 +13,8 @@ use Illuminate\Support\Str;
  * stays in the saved page and in the downloadable README. The system prompt already asks for GitHub links
  * of the repository only; this class enforces it (security audit AI-LAYER-06):
  *
- * - allowed: a link inside the page (#anchor), a page of this app (/repositories/{id}…) and a link to the
+ * - allowed: a link inside the page (#anchor), a page of this app (/repositories/{owner}/{name}…, or the old
+ *   /repositories/{id}… that pages written before hold) and a link to the
  *   repository on GitHub (its file, folder and repository addresses from SourceLinks);
  * - any other link or image, an autolink <https://…> and a bare address become plain text: the address is
  *   written in `code`, so Markdown cannot turn it into a link again, and an image is just its description;
@@ -31,7 +33,7 @@ final class LinkGuard
             return false;
         }
 
-        if (str_starts_with($destination, '#') || preg_match('~^/repositories/\d+(?:[/?#]|$)~', $destination) === 1) {
+        if (str_starts_with($destination, '#') || preg_match('~^/repositories/(?:\d+|'.Repository::ROUTE_PATTERN.')(?:[/?#]|$)~', $destination) === 1) {
             return true;
         }
 

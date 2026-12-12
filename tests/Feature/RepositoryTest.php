@@ -39,7 +39,7 @@ class RepositoryTest extends TestCase
             'last_sha' => '0a1b2c3d4e5f60718293a4b5c6d7e8f901234567',
         ]);
 
-        $response = $this->get("/repositories/{$repository->id}");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}");
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
@@ -50,6 +50,7 @@ class RepositoryTest extends TestCase
                 'owner' => 'laravel',
                 'name' => 'framework',
                 'full_name' => 'laravel/framework',
+                'path' => '/repositories/laravel/framework',
                 'description' => null,
                 'status' => 'ready',
                 'status_label' => 'Ready',
@@ -72,7 +73,7 @@ class RepositoryTest extends TestCase
         $user = User::factory()->create();
         $repository = Repository::factory()->for($user)->create();
 
-        $response = $this->actingAs($user)->get("/repositories/{$repository->id}");
+        $response = $this->actingAs($user)->get("/repositories/{$repository->getRouteKey()}");
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
@@ -86,7 +87,7 @@ class RepositoryTest extends TestCase
         $repository = Repository::factory()->create();
         $user = User::factory()->create();
 
-        $response = $this->actingAs($user)->get("/repositories/{$repository->id}");
+        $response = $this->actingAs($user)->get("/repositories/{$repository->getRouteKey()}");
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
@@ -99,7 +100,7 @@ class RepositoryTest extends TestCase
     {
         $repository = Repository::factory()->ready()->create();
 
-        $response = $this->get("/repositories/{$repository->id}");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}");
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
@@ -123,7 +124,7 @@ class RepositoryTest extends TestCase
         RepositoryFile::factory()->create(['language' => 'Go', 'lines' => 999]);
         ModuleDependency::factory()->create(['weight' => 50]);
 
-        $response = $this->get("/repositories/{$repository->id}");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}");
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
@@ -194,7 +195,7 @@ class RepositoryTest extends TestCase
 
         $response = $this->post('/repositories', ['url' => 'https://github.com/laravel/framework']);
 
-        $response->assertRedirect("/repositories/{$repository->id}");
+        $response->assertRedirect("/repositories/{$repository->getRouteKey()}");
         $response->assertInertiaFlash('info', 'This repository was already added.');
         $response->assertSessionMissing(AddRepository::PENDING_URL_SESSION_KEY);
         $this->assertDatabaseCount('repositories', 1);
@@ -211,7 +212,7 @@ class RepositoryTest extends TestCase
             'url' => 'https://www.GitHub.com/Laravel/Framework/tree/13.x',
         ]);
 
-        $response->assertRedirect("/repositories/{$repository->id}");
+        $response->assertRedirect("/repositories/{$repository->getRouteKey()}");
         $this->assertDatabaseCount('repositories', 1);
         $this->assertDatabaseHas('repositories', ['id' => $repository->id, 'user_id' => $adder->id]);
         Bus::assertNotDispatched(ProcessRepository::class);
@@ -238,7 +239,7 @@ class RepositoryTest extends TestCase
         $response = $this->actingAs($user)->post('/repositories', ['url' => $url]);
 
         $repository = Repository::sole();
-        $response->assertRedirect("/repositories/{$repository->id}");
+        $response->assertRedirect("/repositories/{$repository->getRouteKey()}");
         $response->assertInertiaFlash('success', 'Repository added.');
         $this->assertDatabaseHas('repositories', [
             'id' => $repository->id,
@@ -261,7 +262,7 @@ class RepositoryTest extends TestCase
             ->post('/login', ['email' => $user->email, 'password' => 'password']);
 
         $repository = Repository::sole();
-        $response->assertRedirect("/repositories/{$repository->id}");
+        $response->assertRedirect("/repositories/{$repository->getRouteKey()}");
         $response->assertInertiaFlash('success', 'Added laravel/framework.');
         $response->assertSessionMissing(AddRepository::PENDING_URL_SESSION_KEY);
         $this->assertDatabaseHas('repositories', [
@@ -287,7 +288,7 @@ class RepositoryTest extends TestCase
 
         $user = User::where('email', 'ana@example.com')->sole();
         $repository = Repository::sole();
-        $response->assertRedirect("/repositories/{$repository->id}");
+        $response->assertRedirect("/repositories/{$repository->getRouteKey()}");
         $response->assertInertiaFlash('success', 'Added laravel/framework.');
         $response->assertSessionMissing(AddRepository::PENDING_URL_SESSION_KEY);
         $this->assertDatabaseHas('repositories', [
@@ -309,7 +310,7 @@ class RepositoryTest extends TestCase
         $response = $this->withSession([AddRepository::PENDING_URL_SESSION_KEY => 'https://github.com/laravel/framework'])
             ->post('/login', ['email' => $user->email, 'password' => 'password']);
 
-        $response->assertRedirect("/repositories/{$repository->id}");
+        $response->assertRedirect("/repositories/{$repository->getRouteKey()}");
         $response->assertInertiaFlash('info', 'This repository was already added.');
         $response->assertSessionMissing(AddRepository::PENDING_URL_SESSION_KEY);
         $this->assertDatabaseCount('repositories', 1);
@@ -411,7 +412,7 @@ class RepositoryTest extends TestCase
         Bus::fake([ProcessRepository::class]);
         $this->actingAs(User::factory()->create());
         $this->postNewRepositories(1);
-        $this->delete('/repositories/'.Repository::sole()->id);
+        $this->delete('/repositories/'.Repository::sole()->getRouteKey());
 
         $response = $this->post('/repositories', ['url' => 'https://github.com/laravel/framework']);
 
@@ -471,7 +472,7 @@ class RepositoryTest extends TestCase
         $user = User::factory()->create();
         $repository = Repository::factory()->for($user)->create();
 
-        $response = $this->actingAs($user)->delete("/repositories/{$repository->id}");
+        $response = $this->actingAs($user)->delete("/repositories/{$repository->getRouteKey()}");
 
         $response->assertRedirect('/');
         $response->assertInertiaFlash('success', 'Repository deleted.');
@@ -483,7 +484,7 @@ class RepositoryTest extends TestCase
         $repository = Repository::factory()->create();
         $user = User::factory()->create();
 
-        $response = $this->actingAs($user)->delete("/repositories/{$repository->id}");
+        $response = $this->actingAs($user)->delete("/repositories/{$repository->getRouteKey()}");
 
         $response->assertForbidden();
         $this->assertModelExists($repository);
@@ -493,7 +494,7 @@ class RepositoryTest extends TestCase
     {
         $repository = Repository::factory()->create();
 
-        $response = $this->delete("/repositories/{$repository->id}");
+        $response = $this->delete("/repositories/{$repository->getRouteKey()}");
 
         $response->assertRedirect('/login');
         $this->assertModelExists($repository);
@@ -516,7 +517,7 @@ class RepositoryTest extends TestCase
         $adder->delete();
         $user = User::factory()->create();
 
-        $response = $this->actingAs($user)->delete("/repositories/{$repository->id}");
+        $response = $this->actingAs($user)->delete("/repositories/{$repository->getRouteKey()}");
 
         $response->assertForbidden();
         $this->assertModelExists($repository);
@@ -531,7 +532,7 @@ class RepositoryTest extends TestCase
         Storage::disk('local')->put("repositories/{$repository->id}/README.md", '# Clonă');
         Storage::disk('local')->put("repositories/{$otherRepository->id}/README.md", '# Altă clonă');
 
-        $response = $this->actingAs($user)->delete("/repositories/{$repository->id}");
+        $response = $this->actingAs($user)->delete("/repositories/{$repository->getRouteKey()}");
 
         $response->assertRedirect('/');
         Storage::disk('local')->assertMissing("repositories/{$repository->id}");
@@ -544,10 +545,10 @@ class RepositoryTest extends TestCase
             'error' => StoredMessage::make('repositories.errors.clone_timeout', ['minutes' => 4]),
         ]);
 
-        $this->get("/repositories/{$repository->id}")->assertInertia(fn (Assert $page) => $page
+        $this->get("/repositories/{$repository->getRouteKey()}")->assertInertia(fn (Assert $page) => $page
             ->where('repository.error', 'Cloning took more than 4 minutes, so it was stopped. The repository is probably too large.'));
 
-        $this->withHeaders(['Accept-Language' => 'ro'])->get("/repositories/{$repository->id}")->assertInertia(fn (Assert $page) => $page
+        $this->withHeaders(['Accept-Language' => 'ro'])->get("/repositories/{$repository->getRouteKey()}")->assertInertia(fn (Assert $page) => $page
             ->where('repository.error', 'Clonarea a durat mai mult de 4 minute, așa că am oprit-o. Repository-ul este probabil prea mare.'));
     }
 
@@ -556,7 +557,7 @@ class RepositoryTest extends TestCase
         $repository = Repository::factory()->failed()->create();
         $user = User::factory()->create();
 
-        $response = $this->actingAs($user)->get("/repositories/{$repository->id}");
+        $response = $this->actingAs($user)->get("/repositories/{$repository->getRouteKey()}");
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
@@ -573,9 +574,9 @@ class RepositoryTest extends TestCase
         $user = User::factory()->create();
         Bus::fake([ProcessRepository::class]);
 
-        $response = $this->actingAs($user)->post("/repositories/{$repository->id}/retry");
+        $response = $this->actingAs($user)->post("/repositories/{$repository->getRouteKey()}/retry");
 
-        $response->assertRedirect("/repositories/{$repository->id}");
+        $response->assertRedirect("/repositories/{$repository->getRouteKey()}");
         $response->assertInertiaFlash('success', 'Processing started again.');
         $this->assertDatabaseHas('repositories', [
             'id' => $repository->id,
@@ -591,7 +592,7 @@ class RepositoryTest extends TestCase
         $user = User::factory()->create();
         Bus::fake([ProcessRepository::class]);
 
-        $response = $this->actingAs($user)->post("/repositories/{$repository->id}/retry");
+        $response = $this->actingAs($user)->post("/repositories/{$repository->getRouteKey()}/retry");
 
         $response->assertForbidden();
         $this->assertDatabaseHas('repositories', ['id' => $repository->id, 'status' => 'ready']);
@@ -603,7 +604,7 @@ class RepositoryTest extends TestCase
         $repository = Repository::factory()->failed()->create();
         Bus::fake([ProcessRepository::class]);
 
-        $response = $this->post("/repositories/{$repository->id}/retry");
+        $response = $this->post("/repositories/{$repository->getRouteKey()}/retry");
 
         $response->assertRedirect('/login');
         $this->assertDatabaseHas('repositories', ['id' => $repository->id, 'status' => 'failed']);

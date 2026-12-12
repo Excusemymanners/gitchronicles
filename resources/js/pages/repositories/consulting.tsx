@@ -86,7 +86,7 @@ export default function RepositoriesConsulting({ repository, consulting, can_run
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     {result && <DownloadLink href={result.download_url} label={t('consulting.download')} />}
-                    {canRun && <RunAnalysisButton repositoryId={repository.id} hasReport={consulting !== null} />}
+                    {canRun && <RunAnalysisButton repositoryPath={repository.path} hasReport={consulting !== null} />}
                 </div>
             </div>
 
@@ -124,7 +124,7 @@ export default function RepositoriesConsulting({ repository, consulting, can_run
                     <p>
                         {t('consulting.aged', { age: plural('days', consulting.age_days) })} {canRun && t('consulting.agedHint')}
                     </p>
-                    {canRun && <RunAnalysisButton repositoryId={repository.id} hasReport />}
+                    {canRun && <RunAnalysisButton repositoryPath={repository.path} hasReport />}
                 </div>
             )}
 

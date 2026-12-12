@@ -187,7 +187,7 @@ class SyncApiTest extends TestCase
         $this->assertFalse(Storage::disk('local')->exists('sync/uploads/'.$upload['upload']));
         Mail::assertQueued(RequestFinishedMail::class, fn ($mail) => $mail->hasTo('ana@example.com') && $mail->outcome === 'published');
 
-        $this->get("/repositories/{$repository->id}/docs")->assertOk();
+        $this->get("/repositories/{$repository->getRouteKey()}/docs")->assertOk();
     }
 
     public function test_an_upload_can_be_resumed_and_a_chunk_already_received_is_not_stored_again(): void

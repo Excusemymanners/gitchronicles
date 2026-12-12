@@ -14,7 +14,7 @@ export type Section = {
 type SectionDefinition = {
     key: SectionKey;
     labelKey: TranslationKey;
-    /** The page's path after /repositories/{id}; '' is the Overview. */
+    /** The page's path after /repositories/{owner}/{name}; '' is the Overview. */
     path: string;
     /** The Inertia page component that renders it, to know which tab is active. */
     component: string;
@@ -56,10 +56,10 @@ export function sectionOfComponent(component: string): SectionKey | null {
  * The tabs of a repository: every section whose page has something to show, plus the open one
  * (a visitor can reach an empty section by its address; its tab must still say where they are).
  */
-export function repositorySections(repositoryId: number, workspace: Workspace, activeKey: SectionKey | null): Section[] {
+export function repositorySections(repositoryPath: string, workspace: Workspace, activeKey: SectionKey | null): Section[] {
     return SECTIONS.filter((section) => section.key === activeKey || section.exists(workspace)).map((section) => ({
         key: section.key,
         label: translate(section.labelKey),
-        href: `/repositories/${repositoryId}${section.path}`,
+        href: `${repositoryPath}${section.path}`,
     }));
 }

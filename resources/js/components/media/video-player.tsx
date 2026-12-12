@@ -162,7 +162,8 @@ function useStaticCarryOver(
 
         try {
             const { session: carried, time, playing } = JSON.parse(saved) as { session: Session; time: number; playing: boolean };
-            const repositoryPath = carried.mediaHref.split('/').slice(0, 3).join('/');
+            // "/repositories/owner/name/media" → "/repositories/owner/name".
+            const repositoryPath = carried.mediaHref.replace(/\/media$/, '');
 
             if (window.location.pathname.startsWith(`${repositoryPath}/`) || window.location.pathname === repositoryPath) {
                 restoreRef.current(carried, time, playing);

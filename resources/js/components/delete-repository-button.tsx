@@ -16,7 +16,7 @@ const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 
 /**
  * "Delete" for a repository: a designed confirmation in a <dialog> that names the repository and what is lost,
- * then DELETE /repositories/{id}. The server deletes it and redirects to the home page.
+ * then DELETE /repositories/{owner}/{name}. The server deletes it and redirects to the home page.
  *
  * The dialog is rendered into <body> (a portal) because the button lives in a popover menu that hides itself
  * when the dialog opens; showModal() gives focus trapping, Esc and the backdrop for free.
@@ -34,7 +34,7 @@ export default function DeleteRepositoryButton({ repository, className, onOpen }
     }
 
     function confirmDelete() {
-        router.delete(`/repositories/${repository.id}`, {
+        router.delete(`${repository.path}`, {
             onStart: () => setIsDeleting(true),
             onFinish: () => setIsDeleting(false),
         });

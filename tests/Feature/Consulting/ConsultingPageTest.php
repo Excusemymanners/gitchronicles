@@ -27,14 +27,14 @@ class ConsultingPageTest extends TestCase
     {
         $repository = Repository::factory()->ready()->create();
 
-        $this->get("/repositories/{$repository->id}/consulting")
+        $this->get("/repositories/{$repository->getRouteKey()}/consulting")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('repositories/consulting')
                 ->where('consulting', null)
                 ->where('can_run_consulting', false)
                 ->where('workspace.elements.consulting', [
-                    'href' => "/repositories/{$repository->id}/consulting",
+                    'href' => "/repositories/{$repository->getRouteKey()}/consulting",
                     'status' => null,
                     'status_label' => null,
                     'counts' => null,
@@ -42,7 +42,7 @@ class ConsultingPageTest extends TestCase
             );
 
         $this->actingAs(User::factory()->create())
-            ->get("/repositories/{$repository->id}/consulting")
+            ->get("/repositories/{$repository->getRouteKey()}/consulting")
             ->assertInertia(fn (Assert $page) => $page->where('can_run_consulting', true));
     }
 
@@ -51,7 +51,7 @@ class ConsultingPageTest extends TestCase
         $repository = Repository::factory()->create();
 
         $this->actingAs(User::factory()->create())
-            ->get("/repositories/{$repository->id}/consulting")
+            ->get("/repositories/{$repository->getRouteKey()}/consulting")
             ->assertInertia(fn (Assert $page) => $page
                 ->where('consulting', null)
                 ->where('can_run_consulting', false)
@@ -66,7 +66,7 @@ class ConsultingPageTest extends TestCase
         ConsultingReport::factory()->for($repository)->create(['status' => 'running', 'source_sha' => $repository->last_sha]);
 
         $this->actingAs(User::factory()->create())
-            ->get("/repositories/{$repository->id}/consulting")
+            ->get("/repositories/{$repository->getRouteKey()}/consulting")
             ->assertInertia(fn (Assert $page) => $page
                 ->where('consulting.status', 'running')
                 ->where('consulting.status_label', 'Analyzing')
@@ -90,7 +90,7 @@ class ConsultingPageTest extends TestCase
             'tools' => ['semgrep' => ['name' => 'Semgrep', 'status' => 'timed_out', 'version' => '1.182.1', 'duration_ms' => 300000, 'finding_count' => 0, 'omitted_count' => 0, 'error' => 'timed_out', 'error_value' => 300, 'details' => []]],
         ]);
 
-        $this->get("/repositories/{$repository->id}/consulting")
+        $this->get("/repositories/{$repository->getRouteKey()}/consulting")
             ->assertInertia(fn (Assert $page) => $page
                 ->where('consulting.status', 'failed')
                 ->where('consulting.error', 'no_tool_ran')
@@ -112,7 +112,7 @@ class ConsultingPageTest extends TestCase
         $lodash = ConsultingFinding::factory()->for($report, 'report')->dependency()->create();
         Commit::factory()->for($repository)->count(3)->create()->each(fn (Commit $commit) => CommitFile::factory()->for($commit)->create(['path' => 'app/Http/ReportController.php']));
 
-        $this->get("/repositories/{$repository->id}/consulting")
+        $this->get("/repositories/{$repository->getRouteKey()}/consulting")
             ->assertInertia(fn (Assert $page) => $page
                 ->where('consulting.status', 'ready')
                 ->where('consulting.is_working', false)
@@ -121,7 +121,7 @@ class ConsultingPageTest extends TestCase
                 ->where('consulting.tools.0.key', 'scc')
                 ->where('consulting.tools.2.key', 'semgrep')
                 ->where('consulting.result.summary', 'The scan found 1 high finding.')
-                ->where('consulting.result.download_url', "/repositories/{$repository->id}/consulting/report.md")
+                ->where('consulting.result.download_url', "/repositories/{$repository->getRouteKey()}/consulting/report.md")
                 ->where('consulting.result.risk.weights', ['critical' => 8, 'high' => 4, 'medium' => 2, 'low' => 1, 'info' => 0])
                 ->where('consulting.result.risk.candidate_count', 50)
                 ->where('consulting.result.risk.zones.0', [
@@ -169,11 +169,11 @@ class ConsultingPageTest extends TestCase
                 ->where('consulting.result.code_statistics.languages.0.name', 'PHP')
                 ->where('workspace.elements.consulting.counts.high', 0)
                 ->where('workspace.chapters', fn ($groups) => collect($groups)->firstWhere('key', 'consulting')['chapters'] === [
-                    ['label' => 'Report', 'href' => "/repositories/{$repository->id}/consulting", 'count' => null],
-                    ['label' => 'Risk zones', 'href' => "/repositories/{$repository->id}/consulting#zone-de-risc", 'count' => null],
-                    ['label' => 'Code issues', 'href' => "/repositories/{$repository->id}/consulting#probleme-in-cod", 'count' => 0],
-                    ['label' => 'Vulnerable dependencies', 'href' => "/repositories/{$repository->id}/consulting#dependente-vulnerabile", 'count' => 0],
-                    ['label' => 'Code statistics', 'href' => "/repositories/{$repository->id}/consulting#statistici-cod", 'count' => null],
+                    ['label' => 'Report', 'href' => "/repositories/{$repository->getRouteKey()}/consulting", 'count' => null],
+                    ['label' => 'Risk zones', 'href' => "/repositories/{$repository->getRouteKey()}/consulting#zone-de-risc", 'count' => null],
+                    ['label' => 'Code issues', 'href' => "/repositories/{$repository->getRouteKey()}/consulting#probleme-in-cod", 'count' => 0],
+                    ['label' => 'Vulnerable dependencies', 'href' => "/repositories/{$repository->getRouteKey()}/consulting#dependente-vulnerabile", 'count' => 0],
+                    ['label' => 'Code statistics', 'href' => "/repositories/{$repository->getRouteKey()}/consulting#statistici-cod", 'count' => null],
                 ])
             );
     }
@@ -183,7 +183,7 @@ class ConsultingPageTest extends TestCase
         $repository = Repository::factory()->ready()->create();
         ConsultingReport::factory()->for($repository)->ready()->create(['source_sha' => str_repeat('0', 40)]);
 
-        $this->get("/repositories/{$repository->id}/consulting")
+        $this->get("/repositories/{$repository->getRouteKey()}/consulting")
             ->assertInertia(fn (Assert $page) => $page->where('consulting.is_stale', true));
     }
 
@@ -192,7 +192,7 @@ class ConsultingPageTest extends TestCase
         Queue::fake();
         $repository = Repository::factory()->ready()->create();
 
-        $this->post("/repositories/{$repository->id}/consulting")->assertRedirect('/login');
+        $this->post("/repositories/{$repository->getRouteKey()}/consulting")->assertRedirect('/login');
 
         Queue::assertNothingPushed();
     }
@@ -204,8 +204,8 @@ class ConsultingPageTest extends TestCase
         ConsultingReport::factory()->for($repository)->ready()->create(['source_sha' => $repository->last_sha]);
 
         $this->actingAs(User::factory()->create())
-            ->post("/repositories/{$repository->id}/consulting")
-            ->assertRedirect("/repositories/{$repository->id}/consulting");
+            ->post("/repositories/{$repository->getRouteKey()}/consulting")
+            ->assertRedirect("/repositories/{$repository->getRouteKey()}/consulting");
 
         Queue::assertPushedOn('media', GenerateConsultingReport::class, fn (GenerateConsultingReport $job): bool => $job->force && $job->repository->is($repository));
         $this->assertSame('pending', $repository->consultingReports()->sole()->status->value);
@@ -219,10 +219,10 @@ class ConsultingPageTest extends TestCase
         ConsultingReport::factory()->for($waiting)->create(['status' => 'pending']);
         $processing = Repository::factory()->create();
 
-        $this->actingAs($user)->post("/repositories/{$waiting->id}/consulting")->assertForbidden();
-        $this->actingAs($user)->post("/repositories/{$processing->id}/consulting")->assertForbidden();
+        $this->actingAs($user)->post("/repositories/{$waiting->getRouteKey()}/consulting")->assertForbidden();
+        $this->actingAs($user)->post("/repositories/{$processing->getRouteKey()}/consulting")->assertForbidden();
         // The rule is about the state of the clone, so it holds for an administrator too.
-        $this->actingAs(User::factory()->admin()->create())->post("/repositories/{$waiting->id}/consulting")->assertForbidden();
+        $this->actingAs(User::factory()->admin()->create())->post("/repositories/{$waiting->getRouteKey()}/consulting")->assertForbidden();
 
         Queue::assertNothingPushed();
     }
@@ -234,10 +234,10 @@ class ConsultingPageTest extends TestCase
         $repositories = Repository::factory()->ready()->count(7)->create();
 
         foreach ($repositories->take(6) as $repository) {
-            $this->actingAs($user)->post("/repositories/{$repository->id}/consulting")->assertRedirect();
+            $this->actingAs($user)->post("/repositories/{$repository->getRouteKey()}/consulting")->assertRedirect();
         }
 
-        $this->actingAs($user)->post("/repositories/{$repositories->last()->id}/consulting")->assertTooManyRequests();
+        $this->actingAs($user)->post("/repositories/{$repositories->last()->getRouteKey()}/consulting")->assertTooManyRequests();
     }
 
     public function test_the_report_downloads_as_english_markdown_with_untrusted_text_escaped(): void
@@ -250,7 +250,7 @@ class ConsultingPageTest extends TestCase
         ]);
         ConsultingFinding::factory()->for($report, 'report')->dependency()->create();
 
-        $response = $this->get("/repositories/{$repository->id}/consulting/report.md");
+        $response = $this->get("/repositories/{$repository->getRouteKey()}/consulting/report.md");
 
         $response->assertOk();
         $response->assertHeader('Content-Type', 'text/markdown; charset=UTF-8');
@@ -273,6 +273,6 @@ class ConsultingPageTest extends TestCase
         $repository = Repository::factory()->ready()->create();
         ConsultingReport::factory()->for($repository)->create(['status' => 'running']);
 
-        $this->get("/repositories/{$repository->id}/consulting/report.md")->assertNotFound();
+        $this->get("/repositories/{$repository->getRouteKey()}/consulting/report.md")->assertNotFound();
     }
 }

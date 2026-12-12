@@ -34,7 +34,7 @@ type FailedQuestion = { message: string; payload: Payload };
  * de continuare. Hook-ul nu desenează nimic: AssistantBar și AssistantThread îl primesc ca prop,
  * așa că pot fi puse oriunde (pagina „Asistent” sau bara de jos a oricărei pagini).
  */
-export function useAssistant(repositoryId: number) {
+export function useAssistant(repositoryPath: string) {
     const http = useHttp<Payload, AssistantReply>({ question: '', history: [] });
     const [messages, setMessages] = useState<AssistantMessage[]>([]);
     const [failure, setFailure] = useState<FailedQuestion | null>(null);
@@ -47,7 +47,7 @@ export function useAssistant(repositoryId: number) {
             setFailure(null);
 
             if (isStaticSite()) {
-                answerStatically(payload, staticAnswers, repositoryId, {
+                answerStatically(payload, staticAnswers, repositoryPath, {
                     reply: (reply) => setMessages((current) => [...current, { id: nextId.current++, role: 'assistant', reply }]),
                     fail: (message) => setFailure({ message, payload }),
                 });
@@ -58,7 +58,7 @@ export function useAssistant(repositoryId: number) {
             http.setData(payload);
 
             // Erorile ajung prin callback-uri; promisiunea respinsă nu mai are nimic de spus.
-            http.post(`/repositories/${repositoryId}/assistant`, {
+            http.post(`${repositoryPath}/assistant`, {
                 onSuccess: (reply) => {
                     setMessages((current) => [...current, { id: nextId.current++, role: 'assistant', reply }]);
                 },
@@ -73,7 +73,7 @@ export function useAssistant(repositoryId: number) {
                 },
             }).catch(() => {});
         },
-        [http, repositoryId, staticAnswers],
+        [http, repositoryPath, staticAnswers],
     );
 
     /** Trimite o întrebare. Întoarce `false` când nu poate (prea scurtă sau un răspuns e încă în lucru). */
@@ -115,8 +115,8 @@ export function useAssistant(repositoryId: number) {
 
     /** A link that opens the Assistant page and asks this question (the page reads `?ask=`). */
     const questionLink = useCallback(
-        (question: string): string => `${window.location.origin}/repositories/${repositoryId}/assistant?ask=${encodeURIComponent(question)}`,
-        [repositoryId],
+        (question: string): string => `${window.location.origin}${repositoryPath}/assistant?ask=${encodeURIComponent(question)}`,
+        [repositoryPath],
     );
 
     return {
@@ -182,11 +182,11 @@ type StaticAnswer = { question: string; reply: AssistantReply };
 function answerStatically(
     payload: Payload,
     answers: StaticAnswer[] | undefined,
-    repositoryId: number,
+    repositoryPath: string,
     show: { reply: (reply: AssistantReply) => void; fail: (message: string) => void },
 ): void {
     if (answers === undefined) {
-        window.location.assign(`/repositories/${repositoryId}/assistant?ask=${encodeURIComponent(payload.question)}`);
+        window.location.assign(`${repositoryPath}/assistant?ask=${encodeURIComponent(payload.question)}`);
 
         return;
     }

@@ -67,7 +67,7 @@ class RequestController extends Controller
                 'is_open' => ! $request->state->isClosed(),
                 'created_at' => $request->created_at->toIso8601String(),
                 'closed_at' => $request->closed_at?->toIso8601String(),
-                'repository_id' => $request->repository?->id,
+                'repository_path' => $request->repository === null ? null : route('repositories.show', $request->repository, absolute: false),
             ],
         ]);
 

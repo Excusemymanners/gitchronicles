@@ -5,8 +5,9 @@
  *
  *     node deploy/vercel/dev-server.js storage/app/static-site/.vercel/output 8064
  *
- * It follows the same rules as the exported config.json: a file is served as it is; a page path serves its
- * index.html; /api/<name> runs the function of functions/api/<name>.func; anything else is 404.html with status 404.
+ * It follows the same rules as the exported config.json: a redirect route (the old numeric addresses) answers with its
+ * status and Location; a file is served as it is; a page path serves its index.html; /api/<name> runs the function of
+ * functions/api/<name>.func; anything else is 404.html with status 404.
  * The functions read their settings from this process's environment (GITHUB_REQUESTS_TOKEN, GITHUB_REQUESTS_REPO,
  * IP_HASH_SALT and, for a fake GitHub, GITHUB_API_URL). Plain Node, no dependencies.
  */
@@ -18,6 +19,32 @@ const path = require('node:path');
 const output = path.resolve(process.argv[2] || 'storage/app/static-site/.vercel/output');
 const port = Number(process.argv[3] || 8064);
 const root = path.join(output, 'static');
+
+/** The redirect routes of config.json ({src, status, headers.Location}), in their order. */
+const redirects = (() => {
+    try {
+        const config = JSON.parse(fs.readFileSync(path.join(output, 'config.json'), 'utf8'));
+
+        return (config.routes || []).filter((route) => route.src && route.status >= 300 && route.status < 400 && route.headers && route.headers.Location);
+    } catch {
+        return [];
+    }
+})();
+
+/** The answer of the first redirect route that matches the path, with the query string kept, or null. */
+function redirectFor(url) {
+    for (const route of redirects) {
+        const match = new RegExp(route.src).exec(url.pathname);
+
+        if (match) {
+            const location = route.headers.Location.replace(/\$(\d)/g, (_, index) => match[Number(index)] || '');
+
+            return { status: route.status, location: location + url.search };
+        }
+    }
+
+    return null;
+}
 
 const TYPES = {
     '.html': 'text/html; charset=utf-8',
@@ -97,6 +124,15 @@ const server = http.createServer(async (request, response) => {
             response.writeHead(500, { 'Content-Type': 'application/json' });
             response.end('{"ok":false}');
         }
+
+        return;
+    }
+
+    const redirect = redirectFor(url);
+
+    if (redirect !== null) {
+        response.writeHead(redirect.status, { Location: redirect.location });
+        response.end();
 
         return;
     }

@@ -44,7 +44,7 @@ export default function WorkspaceLayout({ children }: Props) {
 
     // The key starts a fresh workspace (and conversation) for another repository.
     return (
-        <AssistantProvider key={repository.id} repositoryId={repository.id}>
+        <AssistantProvider key={repository.id} repositoryPath={repository.path}>
             <VideoPlayerProvider>
                 <WorkspaceFrame>{children}</WorkspaceFrame>
             </VideoPlayerProvider>
@@ -61,7 +61,7 @@ function WorkspaceFrame({ children }: Props) {
     useProcessingPoll(repository);
 
     const activeSection = sectionOfComponent(component);
-    const sections = repositorySections(repository.id, workspace, activeSection);
+    const sections = repositorySections(repository.path, workspace, activeSection);
     const pageShape = component === 'repositories/docs' ? 'docs' : component === 'repositories/assistant' ? 'ask' : 'column';
 
     const [isAskOpen, setAskOpen] = useState(false);

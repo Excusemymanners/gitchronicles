@@ -15,8 +15,8 @@ import { translate } from '@/lib/i18n';
 
 type Props = {
     diagrams: DiagramSet;
-    /** Id of the repository: the module pages the diagram boxes open are under /repositories/{id}/docs. */
-    repositoryId: number;
+    /** The address of the repository's page: the module pages the diagram boxes open are under /repositories/{owner}/{name}/docs. */
+    repositoryPath: string;
 };
 
 /** The reading line of the sub-navigation: this far below the top of the scroll area. */
@@ -130,10 +130,10 @@ const MAP_LEGEND: Record<string, { labelKey: TranslationKey; swatch: string }> =
  * (context, then containers) and, collapsed, "Which modules depend on which?" (the dependency maps).
  * A section without data does not appear; without any diagram a short message remains.
  */
-export default function DiagramsContent({ diagrams, repositoryId }: Props) {
+export default function DiagramsContent({ diagrams, repositoryPath }: Props) {
     const { t, rich } = useI18n();
     const rootRef = useRef<HTMLDivElement>(null);
-    const docsBase = `/repositories/${repositoryId}/docs`;
+    const docsBase = `${repositoryPath}/docs`;
     const { overview, flows, layers, container, component, context, classes, usage, missing } = diagrams;
     // A view that says nothing is not saved; once anything is drawn, its place says so in one sentence.
     const hasDiagrams = Boolean(overview || flows.length > 0 || layers || container || component || context || classes.length > 0 || usage);

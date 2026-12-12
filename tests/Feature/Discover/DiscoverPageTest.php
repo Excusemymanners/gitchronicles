@@ -150,8 +150,8 @@ class DiscoverPageTest extends TestCase
 
         $this->get('/discover')
             ->assertInertia(fn (Assert $page) => $page
-                ->where('entries.0.documentation_url', "/repositories/{$repository->id}")
-                ->where('repository_of_the_day.documentation_url', "/repositories/{$repository->id}")
+                ->where('entries.0.documentation_url', "/repositories/{$repository->getRouteKey()}")
+                ->where('repository_of_the_day.documentation_url', "/repositories/{$repository->getRouteKey()}")
             );
     }
 
@@ -179,7 +179,7 @@ class DiscoverPageTest extends TestCase
         $response = $this->actingAs($user)->post('/repositories', ['url' => $addUrl]);
 
         $repository = Repository::sole();
-        $response->assertRedirect("/repositories/{$repository->id}");
+        $response->assertRedirect("/repositories/{$repository->getRouteKey()}");
         $this->assertSame(['acme', 'rocket'], [$repository->owner, $repository->name]);
         $this->assertTrue($repository->user->is($user));
         Bus::assertDispatched(ProcessRepository::class, fn (ProcessRepository $job): bool => $job->repository->is($repository) && $job->trigger === ProcessingTrigger::Add);

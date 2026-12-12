@@ -15,7 +15,7 @@ type Props = {
     compact?: boolean;
     /** Nodurile care duc la documentația unui modul. */
     modules?: DiagramModules;
-    /** Începutul adreselor paginilor de module, de exemplu „/repositories/1/docs”. */
+    /** Începutul adreselor paginilor de module, de exemplu „/repositories/owner/name/docs”. */
     docsBase?: string | null;
     /** Told which box the pointer or the focus is on (node id), or null. */
     onNodeActive?: (nodeId: string | null) => void;

@@ -92,7 +92,7 @@ export function AskPanel({ repository, assistant, isOpen, onClose }: PanelProps)
                             {t('workspace.dock.newConversation')}
                         </button>
                     )}
-                    <Link href={`/repositories/${repository.id}/assistant`} className={headerButtonClasses}>
+                    <Link href={`${repository.path}/assistant`} className={headerButtonClasses}>
                         {t('workspace.dock.fullPage')}
                     </Link>
                     <button

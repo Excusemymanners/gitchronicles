@@ -4,6 +4,7 @@ namespace App\Sync;
 
 use App\Mail\IssueRequestFinishedMail;
 use App\Models\Repository;
+use App\StaticSite\SiteExporter;
 use Illuminate\Support\Facades\Mail;
 
 /**
@@ -25,7 +26,7 @@ final class IssueOutcome
     {
         $issue = $this->issues->issue($number);
         $data = GitHubIssues::readBody($issue['body'] ?? null) ?? [];
-        $path = "/repositories/{$repository->id}";
+        $path = SiteExporter::pagePath($repository);
         $link = self::publicLink($path);
         $fullName = (string) ($data['full_name'] ?? "{$repository->owner}/{$repository->name}");
 

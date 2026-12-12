@@ -68,7 +68,7 @@ class RoleGatingTest extends TestCase
         $repository = Repository::factory()->create();
         $admin = User::factory()->create(['is_admin' => true]);
 
-        $this->actingAs($admin)->call($method, str_replace('/1/', "/{$repository->id}/", $uri), ['url' => 'https://github.com/a/b'])->assertNotFound();
+        $this->actingAs($admin)->call($method, str_replace('/1/', "/{$repository->getRouteKey()}/", $uri), ['url' => 'https://github.com/a/b'])->assertNotFound();
 
         Bus::assertNothingDispatched();
     }

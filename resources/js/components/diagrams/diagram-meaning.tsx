@@ -8,7 +8,7 @@ import { formatNumber, formatPercent } from '@/lib/format';
 
 type Props = {
     diagram: Diagram;
-    /** Where the module pages live, e.g. "/repositories/1/docs". */
+    /** Where the module pages live, e.g. "/repositories/owner/name/docs". */
     docsBase: string;
     /** The box of the diagram that is hovered or focused: the evidence rows of its arrows are highlighted. */
     activeNode: string | null;

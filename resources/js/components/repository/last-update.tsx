@@ -59,7 +59,7 @@ export default function LastUpdateLine({ repository, lastUpdate, canCheckUpdates
             )}
 
             {canCheckUpdates && (
-                <Form action={`/repositories/${repository.id}/check-updates`} method="post" options={{ preserveScroll: true }}>
+                <Form action={`${repository.path}/check-updates`} method="post" options={{ preserveScroll: true }}>
                     {({ processing }) => {
                         const isChecking = processing || repository.status === 'updating';
 
