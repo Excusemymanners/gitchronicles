@@ -59,6 +59,19 @@ class ReadmeDescriptionTest extends TestCase
         $this->assertSame(trim(str_repeat('cuvânt ', 43)).'…', $description);
     }
 
+    /**
+     * "允" is E5 85 81 in UTF-8: without the u flag, \R takes the 0x85 byte for a line break (NEL)
+     * and cuts the character in two, which made the parser crash on Chinese READMEs.
+     */
+    public function test_reads_a_chinese_readme_without_breaking_its_characters(): void
+    {
+        $markdown = "# 插件\n\n允许用户在对话中使用插件。";
+
+        $description = ReadmeDescription::fromMarkdown($markdown);
+
+        $this->assertSame('允许用户在对话中使用插件。', $description);
+    }
+
     public function test_returns_null_when_the_readme_has_only_headings_and_images(): void
     {
         $markdown = "# Title\n\n![screenshot](screen.png)\n\n## Install";

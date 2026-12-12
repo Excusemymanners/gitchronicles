@@ -23,7 +23,7 @@ final class ReadmeDescription
      */
     public static function fromMarkdown(string $markdown): ?string
     {
-        $paragraphs = preg_split('/\R[ \t]*\R/', trim($markdown)) ?: [];
+        $paragraphs = preg_split('/\R[ \t]*\R/u', trim($markdown)) ?: [];
 
         foreach ($paragraphs as $paragraph) {
             $text = self::plainText($paragraph);
@@ -41,13 +41,13 @@ final class ReadmeDescription
      */
     private static function plainText(string $paragraph): string
     {
-        if (preg_match('/\A\s*(```|~~~|    )/', $paragraph) === 1) {
+        if (preg_match('/\A\s*(```|~~~|    )/u', $paragraph) === 1) {
             return '';
         }
 
         $lines = array_filter(
-            preg_split('/\R/', $paragraph) ?: [],
-            fn (string $line): bool => preg_match('/\A\s*(#|!\[|\[!\[|<|([-*_=]\s*){3,}\z)/', $line) !== 1,
+            preg_split('/\R/u', $paragraph) ?: [],
+            fn (string $line): bool => preg_match('/\A\s*(#|!\[|\[!\[|<|([-*_=]\s*){3,}\z)/u', $line) !== 1,
         );
 
         $text = implode(' ', $lines);
