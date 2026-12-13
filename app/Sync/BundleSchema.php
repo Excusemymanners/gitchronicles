@@ -65,6 +65,7 @@ final class BundleSchema
         'failed_jobs' => 'queue of one server',
         'watched_repositories' => 'the Discover ranking is not about one repository',
         'star_snapshots' => 'the Discover ranking is not about one repository',
+        'weekly_picks' => 'the weekly top is picked on the public server, not about one repository',
         'repository_requests' => 'requests live on the public server only',
         'request_subscribers' => 'requests live on the public server only',
         'sync_uploads' => 'bookkeeping of the public server',

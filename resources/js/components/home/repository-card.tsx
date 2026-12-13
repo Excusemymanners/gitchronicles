@@ -108,7 +108,7 @@ export default function RepositoryCard({ repository }: Props) {
 }
 
 /** Un număr din analiză cu substantivul lui („94 files”, „94 de fișiere”): numărul iese în evidență, restul rămâne discret. */
-function Fact({ label }: { label: string }) {
+export function Fact({ label }: { label: string }) {
     const [count, ...noun] = label.split(' ');
 
     return (
@@ -124,7 +124,7 @@ type ChaptersProps = {
 };
 
 /** Legături directe către capitolele care există deja pentru repository. */
-function Chapters({ repositoryPath, facts }: ChaptersProps) {
+export function Chapters({ repositoryPath, facts }: ChaptersProps) {
     const { t, plural } = useI18n();
     const base = repositoryPath;
     const hasChapters = facts.document_count > 0 || facts.diagram_count > 0 || facts.has_assistant || facts.has_video;

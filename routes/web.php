@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\RequestListController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\DiscoverController;
+use App\Http\Controllers\WeeklyController;
 use App\Http\Controllers\FrontDoorController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\Repository\AssistantController;
@@ -34,6 +35,9 @@ Route::get('/', [RepositoryController::class, 'index'])->name('home');
 
 // „Descoperă” (bonus): the public ranking of the GitHub repositories that gain stars the fastest.
 Route::get('/discover', DiscoverController::class)->name('discover');
+
+// „Top săptămânal”: the ten repositories of the week, documented (App\Weekly\WeeklyTop, weekly:pick).
+Route::get('/weekly', WeeklyController::class)->name('weekly');
 
 // The language switch (header): saves the chosen language in a cookie, for guests and users alike.
 Route::post('/locale', LocaleController::class)->name('locale.update');

@@ -28,6 +28,13 @@ Schedule::command('discover:refresh')
     ->when(fn (): bool => (bool) config('gitchronicle.discover.schedule_enabled'))
     ->withoutOverlapping();
 
+// „Top săptămânal”: every Monday, after that morning's star counts, the ten repositories of the week are picked and sent to
+// be documented (config gitchronicle.weekly). A worker skips it: it gets them as requests from the public server.
+Schedule::command('weekly:pick')
+    ->weeklyOn(1, config('gitchronicle.weekly.schedule_time'))
+    ->when(fn (): bool => (bool) config('gitchronicle.weekly.schedule_enabled') && ! Role::isWorker())
+    ->withoutOverlapping();
+
 // Fresh data for the „Consultanță” reports (config gitchronicle.consulting):
 // - weekly, on Monday night, the community Semgrep rules are refreshed (scanners/update-rules.sh keeps the
 //   previous copy until the new one validates and writes the date and revisions the page shows);

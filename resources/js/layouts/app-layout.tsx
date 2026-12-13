@@ -71,6 +71,12 @@ export default function AppLayout({ children }: Props) {
                                 {t('nav.discover')}
                             </Link>
                         )}
+                        {!isStatic && (
+                            <Link href="/weekly" aria-current={url.startsWith('/weekly') ? 'page' : undefined} className={navLinkClasses}>
+                                <span className="sm:hidden">{t('nav.weeklyShort')}</span>
+                                <span className="max-sm:hidden">{t('nav.weekly')}</span>
+                            </Link>
+                        )}
                         {request_mode && auth.user?.is_admin && (
                             <Link href="/admin/requests" aria-current={url.startsWith('/admin/requests') ? 'page' : undefined} className={navLinkClasses}>
                                 {t('nav.requests')}

@@ -1,6 +1,6 @@
 import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import { useI18n } from '@/hooks/use-i18n';
-import AppLayout from '@/layouts/app-layout';
+import AppLayout, { pageContainer } from '@/layouts/app-layout';
 import { formatAge, formatDay, formatDecimal, formatNumber, formatSignedNumber } from '@/lib/format';
 import type { DiscoverEntry, DiscoverPagination, DiscoverPeriodOption, DiscoverRanking } from '@/types/discover';
 
@@ -52,125 +52,131 @@ export default function Discover({ filters, periods, default_period, languages, 
         <AppLayout>
             <Head title={t('discover.title')} />
 
-            <header>
-                <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t('discover.title')}</h1>
-                <p className="mt-2 max-w-2xl text-ink-muted">{t('discover.lead')}</p>
-            </header>
+            <div className={`py-10 sm:py-14 ${pageContainer}`}>
+                <header>
+                    <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t('discover.title')}</h1>
+                    <p className="mt-2 max-w-2xl text-ink-muted">{t('discover.lead')}</p>
+                </header>
 
-            {ranking.day === null ? (
-                <div className="mt-8 rounded-lg border border-dashed border-line-strong px-6 py-10 text-center text-sm text-ink-muted">
-                    <p>{t('discover.empty.title')}</p>
-                    <p className="mt-2">
-                        {rich('discover.empty.text', {
-                            refresh: <code className="rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-ink">php artisan discover:refresh</code>,
-                            schedule: <code className="rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-ink">php artisan schedule:work</code>,
-                        })}
-                    </p>
-                </div>
-            ) : (
-                <>
-                    {repository_of_the_day && (
-                        <RepositoryOfTheDay entry={repository_of_the_day} day={ranking.day} periodLabel={labelOf(default_period)} />
-                    )}
+                {ranking.day === null ? (
+                    <div className="mt-8 rounded-lg border border-dashed border-line-strong px-6 py-10 text-center text-sm text-ink-muted">
+                        <p>{t('discover.empty.title')}</p>
+                        <p className="mt-2">
+                            {rich('discover.empty.text', {
+                                refresh: (
+                                    <code className="rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-ink">php artisan discover:refresh</code>
+                                ),
+                                schedule: <code className="rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-ink">php artisan schedule:work</code>,
+                            })}
+                        </p>
+                    </div>
+                ) : (
+                    <>
+                        {repository_of_the_day && (
+                            <RepositoryOfTheDay entry={repository_of_the_day} day={ranking.day} periodLabel={labelOf(default_period)} />
+                        )}
 
-                    <section aria-labelledby="ranking-heading" className="mt-10">
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                            <h2 id="ranking-heading" className="text-lg font-semibold tracking-tight">
-                                {rich('discover.rankingFor', { day: <time dateTime={ranking.day}>{formatDay(ranking.day)}</time> })}
-                            </h2>
-                            <p className="text-sm text-ink-subtle">{plural('repositories', ranking.total)}</p>
-                        </div>
-
-                        <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                            <nav aria-labelledby="period-label">
-                                <p id="period-label" className="text-sm font-medium text-ink-muted">
-                                    {t('discover.period')}
-                                </p>
-                                <div className="mt-1.5 inline-flex rounded-md border border-line bg-surface p-0.5 shadow-xs">
-                                    {periods.map((period) => (
-                                        <Link
-                                            key={period}
-                                            href={discoverUrl(period, filters.language)}
-                                            preserveScroll
-                                            aria-current={period === filters.period ? 'page' : undefined}
-                                            className="rounded px-3 py-1.5 text-sm whitespace-nowrap text-ink-muted hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-[current]:bg-accent-soft aria-[current]:font-medium aria-[current]:text-accent"
-                                        >
-                                            {labelOf(period)}
-                                        </Link>
-                                    ))}
-                                </div>
-                            </nav>
-
-                            <div>
-                                <label htmlFor="language" className="text-sm font-medium text-ink-muted">
-                                    {t('discover.language')}
-                                </label>
-                                <select
-                                    id="language"
-                                    value={filters.language ?? ''}
-                                    onChange={(event) => router.get(discoverUrl(filters.period, event.target.value || null), {}, { preserveScroll: true })}
-                                    className="mt-1.5 block w-full rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink shadow-card hover:border-ink-subtle focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent sm:w-60"
-                                >
-                                    <option value="">{t('discover.allLanguages')}</option>
-                                    {/* Un limbaj din adresă care nu mai are repository-uri rămâne totuși selectat. */}
-                                    {filters.language && !languages.some((language) => language.name === filters.language) && (
-                                        <option value={filters.language}>{filters.language} (0)</option>
-                                    )}
-                                    {languages.map((language) => (
-                                        <option key={language.name} value={language.name}>
-                                            {language.name} ({formatNumber(language.count)})
-                                        </option>
-                                    ))}
-                                </select>
+                        <section aria-labelledby="ranking-heading" className="mt-10">
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                                <h2 id="ranking-heading" className="text-lg font-semibold tracking-tight">
+                                    {rich('discover.rankingFor', { day: <time dateTime={ranking.day}>{formatDay(ranking.day)}</time> })}
+                                </h2>
+                                <p className="text-sm text-ink-subtle">{plural('repositories', ranking.total)}</p>
                             </div>
-                        </div>
 
-                        <OrderingNote ranking={ranking} periodLabel={periodLabel} />
+                            <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                                <nav aria-labelledby="period-label">
+                                    <p id="period-label" className="text-sm font-medium text-ink-muted">
+                                        {t('discover.period')}
+                                    </p>
+                                    <div className="mt-1.5 inline-flex rounded-md border border-line bg-surface p-0.5 shadow-xs">
+                                        {periods.map((period) => (
+                                            <Link
+                                                key={period}
+                                                href={discoverUrl(period, filters.language)}
+                                                preserveScroll
+                                                aria-current={period === filters.period ? 'page' : undefined}
+                                                className="rounded px-3 py-1.5 text-sm whitespace-nowrap text-ink-muted hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-[current]:bg-accent-soft aria-[current]:font-medium aria-[current]:text-accent"
+                                            >
+                                                {labelOf(period)}
+                                            </Link>
+                                        ))}
+                                    </div>
+                                </nav>
 
-                        {entries.length === 0 ? (
-                            <p className="mt-4 rounded-lg border border-dashed border-line-strong px-6 py-10 text-center text-sm text-ink-muted">
-                                {filters.language
-                                    ? t('discover.noEntriesInLanguage', { language: filters.language, day: formatDay(ranking.day) })
-                                    : t('discover.noEntries', { day: formatDay(ranking.day) })}
-                            </p>
-                        ) : (
-                            <ol className="mt-4 divide-y divide-line rounded-lg border border-line bg-surface shadow-xs">
-                                {entries.map((entry) => (
-                                    <li key={entry.id} className="flex gap-3 px-4 py-4 sm:gap-4 sm:px-6">
-                                        <span className="w-7 shrink-0 pt-0.5 text-right text-base font-semibold tabular-nums text-ink-subtle sm:w-8">
-                                            <span className="sr-only">{t('discover.rank')} </span>
-                                            {entry.position}
-                                        </span>
-                                        <EntrySummary entry={entry} periodLabel={periodLabel} showsGrowth={showsGrowth} />
-                                    </li>
-                                ))}
-                            </ol>
-                        )}
+                                <div>
+                                    <label htmlFor="language" className="text-sm font-medium text-ink-muted">
+                                        {t('discover.language')}
+                                    </label>
+                                    <select
+                                        id="language"
+                                        value={filters.language ?? ''}
+                                        onChange={(event) =>
+                                            router.get(discoverUrl(filters.period, event.target.value || null), {}, { preserveScroll: true })
+                                        }
+                                        className="mt-1.5 block w-full rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink shadow-card hover:border-ink-subtle focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent sm:w-60"
+                                    >
+                                        <option value="">{t('discover.allLanguages')}</option>
+                                        {/* Un limbaj din adresă care nu mai are repository-uri rămâne totuși selectat. */}
+                                        {filters.language && !languages.some((language) => language.name === filters.language) && (
+                                            <option value={filters.language}>{filters.language} (0)</option>
+                                        )}
+                                        {languages.map((language) => (
+                                            <option key={language.name} value={language.name}>
+                                                {language.name} ({formatNumber(language.count)})
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
 
-                        {pagination.last_page > 1 && (
-                            <nav aria-label={t('discover.pagination')} className="mt-6 flex items-center justify-between gap-3 text-sm">
-                                {pagination.previous_url ? (
-                                    <Link href={pagination.previous_url} className={secondaryButton}>
-                                        {t('discover.previous')}
-                                    </Link>
-                                ) : (
-                                    <span />
-                                )}
-                                <span className="text-ink-subtle">
-                                    {t('discover.pageOf', { current: pagination.current_page, last: pagination.last_page })}
-                                </span>
-                                {pagination.next_url ? (
-                                    <Link href={pagination.next_url} className={secondaryButton}>
-                                        {t('discover.next')}
-                                    </Link>
-                                ) : (
-                                    <span />
-                                )}
-                            </nav>
-                        )}
-                    </section>
-                </>
-            )}
+                            <OrderingNote ranking={ranking} periodLabel={periodLabel} />
+
+                            {entries.length === 0 ? (
+                                <p className="mt-4 rounded-lg border border-dashed border-line-strong px-6 py-10 text-center text-sm text-ink-muted">
+                                    {filters.language
+                                        ? t('discover.noEntriesInLanguage', { language: filters.language, day: formatDay(ranking.day) })
+                                        : t('discover.noEntries', { day: formatDay(ranking.day) })}
+                                </p>
+                            ) : (
+                                <ol className="mt-4 divide-y divide-line rounded-lg border border-line bg-surface shadow-xs">
+                                    {entries.map((entry) => (
+                                        <li key={entry.id} className="flex gap-3 px-4 py-4 sm:gap-4 sm:px-6">
+                                            <span className="w-7 shrink-0 pt-0.5 text-right text-base font-semibold tabular-nums text-ink-subtle sm:w-8">
+                                                <span className="sr-only">{t('discover.rank')} </span>
+                                                {entry.position}
+                                            </span>
+                                            <EntrySummary entry={entry} periodLabel={periodLabel} showsGrowth={showsGrowth} />
+                                        </li>
+                                    ))}
+                                </ol>
+                            )}
+
+                            {pagination.last_page > 1 && (
+                                <nav aria-label={t('discover.pagination')} className="mt-6 flex items-center justify-between gap-3 text-sm">
+                                    {pagination.previous_url ? (
+                                        <Link href={pagination.previous_url} className={secondaryButton}>
+                                            {t('discover.previous')}
+                                        </Link>
+                                    ) : (
+                                        <span />
+                                    )}
+                                    <span className="text-ink-subtle">
+                                        {t('discover.pageOf', { current: pagination.current_page, last: pagination.last_page })}
+                                    </span>
+                                    {pagination.next_url ? (
+                                        <Link href={pagination.next_url} className={secondaryButton}>
+                                            {t('discover.next')}
+                                        </Link>
+                                    ) : (
+                                        <span />
+                                    )}
+                                </nav>
+                            )}
+                        </section>
+                    </>
+                )}
+            </div>
         </AppLayout>
     );
 }
@@ -214,9 +220,7 @@ function EntrySummary({
         <div className="flex min-w-0 flex-1 flex-col gap-3 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-6">
             <div className="min-w-0">
                 <GitHubLink entry={entry} large={large} />
-                {entry.description && (
-                    <p className={`mt-1 text-sm break-words text-ink-muted ${large ? '' : 'line-clamp-2'}`}>{entry.description}</p>
-                )}
+                {entry.description && <p className={`mt-1 text-sm break-words text-ink-muted ${large ? '' : 'line-clamp-2'}`}>{entry.description}</p>}
             </div>
             <EntryNumbers entry={entry} periodLabel={periodLabel} showsGrowth={showsGrowth} />
             <div className="sm:col-start-2 sm:row-span-2 sm:row-start-1">
@@ -258,7 +262,9 @@ function EntryNumbers({ entry, periodLabel, showsGrowth }: { entry: DiscoverEntr
             {showsGrowth && (
                 <Figure
                     label={t('discover.figures.growth', { period: periodLabel })}
-                    value={entry.growth === null ? t('common.unknown') : t('discover.figures.growthValue', { value: formatSignedNumber(entry.growth) })}
+                    value={
+                        entry.growth === null ? t('common.unknown') : t('discover.figures.growthValue', { value: formatSignedNumber(entry.growth) })
+                    }
                     emphasized={entry.growth !== null}
                 />
             )}

@@ -416,6 +416,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Top săptămânal (weekly top)
+    |--------------------------------------------------------------------------
+    |
+    | Every Monday `php artisan weekly:pick` takes the ten repositories that gained the most stars in the
+    | „Descoperă” ranking of the last 7 days and sends them to be documented (App\Weekly\WeeklyTop); the
+    | /weekly page presents them. It runs after discover:refresh, so it uses that morning's star counts.
+    |
+    */
+
+    'weekly' => [
+        'schedule_enabled' => (bool) env('WEEKLY_TOP_SCHEDULE_ENABLED', true),
+        'schedule_time' => env('WEEKLY_TOP_SCHEDULE_TIME', '04:00'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Abuse and cost limits
     |--------------------------------------------------------------------------
     |
